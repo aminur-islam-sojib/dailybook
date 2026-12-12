@@ -1,0 +1,121 @@
+package app.daybook.data
+
+import androidx.test.core.app.ApplicationProvider
+import app.daybook.lib.DayRange
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The database on real SQLite (Robolectric). Same cases as src/db/backup.test.ts. */
+@RunWith(RobolectricTestRunner::class)
+class DatabaseTest {
+    private lateinit var db: DayBookDb
+    private val text = javaClass.classLoader!!.getResource("small-backup.json")!!.readText()
+
+    @Before fun open() {
+        db = DayBookDb(ApplicationProvider.getApplicationContext(), name = null) // in memory
+    }
+
+    @After fun close() = db.close()
+
+    private fun backup() = (BackupFormat.parse(text) as BackupFormat.ParseResult.Ok).backup
+
+    /** Every row of every table exactly as SQLite stores it. */
+    private fun dump(): Map<String, List<List<String?>>> =
+        listOf("accounts", "categories", "entries", "people", "loan_entries", "transfers", "adjustments").associateWith { table ->
+            db.query("SELECT * FROM $table ORDER BY id") { c -> (0 until c.columnCount).map { c.getString(it) } }
+        }
+
+    @Test fun freshDatabaseHasCashAndTheStarterCategories() {
+        db.seedIfEmpty(5)
+        val accounts = BackupStore.read(db).accounts
+        assertEquals(1, accounts.size)
+        assertEquals("Cash", accounts[0].name)
+        val q = Queries(db)
+        assertEquals(listOf("Food", "Transport", "Rent", "Bills", "Shopping", "Health", "Mobile & Net", "Family", "Fun", "Education"),
+            q.activeCategories(CategoryType.EXPENSE).map { it.name })
+        assertEquals(listOf("Salary", "Business", "Freelance", "Gift", "Other"), q.activeCategories(CategoryType.INCOME).map { it.name })
+        db.seedIfEmpty(6) // only once
+        assertEquals(15L, db.longQuery("SELECT count(*) FROM categories"))
+    }
+
+    @Test fun restoreThenBackupGivesTheSameText() {
+        db.seedIfEmpty()
+        BackupStore.restore(db, backup().data)
+        val again = BackupStore.create(db, backup().settings, now = backup().exportedAt)
+        assertEquals(text, BackupFormat.serialize(again))
+    }
+
+    @Test fun wipeLeavesOnlyCash() {
+        BackupStore.restore(db, backup().data)
+        BackupStore.wipeAll(db, 777)
+        val d = dump()
+        assertEquals(listOf(listOf("1", "Cash", "CASH", "cash", "#1FA37A", "1", null, "777")), d["accounts"])
+        assertTrue(d.filterKeys { it != "accounts" }.values.all { it.isEmpty() })
+    }
+
+    @Test fun aFailedRestoreChangesNothing() {
+        BackupStore.restore(db, backup().data)
+        val before = dump()
+        val data = backup().data
+        val broken = data.copy(entries = data.entries + data.entries[0].copy(id = 999, categoryId = 4242))
+        try {
+            BackupStore.restore(db, broken)
+            throw AssertionError("should have failed")
+        } catch (_: android.database.SQLException) {
+        }
+        assertEquals(before, dump())
+    }
+
+    @Test fun newRowsAfterARestoreGetFreshIds() {
+        BackupStore.restore(db, backup().data)
+        db.db.execSQL("INSERT INTO entries (amount, currency, category_id, epoch_day, created_at, updated_at) VALUES (1, 'BDT', 1, 1, 1, 1)")
+        assertTrue(db.longQuery("SELECT max(id) FROM entries") > 12)
+        // and it went to Cash by default
+        assertEquals(1L, db.longQuery("SELECT account_id FROM entries ORDER BY id DESC LIMIT 1"))
+    }
+
+    @Test fun foreignKeysAreOn() {
+        try {
+            db.db.execSQL("INSERT INTO entries (amount, currency, category_id, epoch_day, created_at, updated_at) VALUES (1, 'BDT', 4242, 1, 1, 1)")
+            throw AssertionError("should have failed")
+        } catch (_: android.database.SQLException) {
+        }
+    }
+
+    @Test fun totalsAndBalances() {
+        BackupStore.restore(db, backup().data)
+        val q = Queries(db)
+        // December 2026 in BDT: salary 900, fee 18.50 expense, lent 1, correction −25.
+        val dec = q.periodSummary("BDT", DayRange(20788, 20818))
+        assertEquals(Totals(income = 90000, expense = 1850, lent = 100, gotBack = 0, adjusted = -2500), dec.totals)
+        assertEquals(0L, dec.carriedOver)
+        assertEquals(90000L - 1850 - 100 - 2500, dec.balance)
+        // Carried over into the next period.
+        val later = q.periodSummary("BDT", DayRange(20792, 20818))
+        assertEquals(90000L - 1850, later.carriedOver)
+        assertEquals(dec.balance, later.balance)
+        // Accounts: transfer of 1,000 from bKash to Cash; fee is a bKash expense.
+        val accounts = q.accountBalances("BDT", 20818)
+        assertEquals(listOf("Cash" to 100000L - 100, "bKash" to 90000L - 1850 - 100000 - 2500), accounts.map { it.name to it.balance })
+        assertEquals(dec.balance, accounts.sumOf { it.balance })
+        // Before the transfer day only the salary is in bKash.
+        assertEquals(listOf(0L, 90000L), q.accountBalances("BDT", 20790).map { it.balance })
+        assertEquals(listOf("BDT", "USD"), q.currenciesInUse("BDT"))
+        assertEquals(listOf("USD", "BDT"), q.currenciesInUse("USD"))
+        assertEquals(500L, q.periodSummary("USD", DayRange(20788, 20818)).totals.expense)
+    }
+
+    @Test fun archivedAccountsShowOnlyWhileTheyHoldMoney() {
+        val data = backup().data
+        val archived = data.copy(accounts = data.accounts.map { if (it.id == 2L) it.copy(archivedAt = 50) else it })
+        BackupStore.restore(db, archived)
+        val q = Queries(db)
+        assertEquals(listOf(false, true), q.accountBalances("BDT", 20818).map { it.archived })
+        assertEquals(listOf("Cash"), q.accountBalances("BDT", 20700).map { it.name })
+    }
+}
