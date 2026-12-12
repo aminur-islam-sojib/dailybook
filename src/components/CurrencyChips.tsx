@@ -15,7 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 export function useCurrencyChoice(initial?: string) {
   const [mainCurrency] = useSetting('mainCurrency');
   const load = useCallback(() => currenciesInUse(mainCurrency), [mainCurrency]);
-  const currencies = useLiveQuery(['entries', 'loan_entries'], load);
+  const currencies = useLiveQuery(['entries', 'loan_entries', 'transfers', 'adjustments'], load);
   const [picked, setPicked] = useState<string | null>(initial ?? null);
   const currency = picked && currencies.includes(picked) ? picked : mainCurrency;
   return { currency, currencies, setCurrency: setPicked };

@@ -18,6 +18,8 @@ export type Settings = {
   mainCurrency: string;
   /** Android folder (content:// uri) the last backup went to; null until one is picked. */
   backupFolder: string | null;
+  /** "Not now" on Home's "Set up your accounts" card. */
+  accountsSetupDismissed: boolean;
 };
 
 const DEFAULTS: Settings = {
@@ -25,6 +27,7 @@ const DEFAULTS: Settings = {
   textScale: 1,
   mainCurrency: DEFAULT_CURRENCY,
   backupFolder: null,
+  accountsSetupDismissed: false,
 };
 
 function parse<K extends keyof Settings>(key: K, raw: string | undefined): Settings[K] {

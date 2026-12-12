@@ -8,12 +8,14 @@ import {
   View,
 } from 'react-native';
 
+import { AccountChips } from '@/components/AccountChips';
 import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { IconButton } from '@/components/IconButton';
 import { CurrencySign } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
+import { defaultAccountId, pickerAccounts } from '@/db/accounts';
 import { addEntry, deleteEntry, getEntry, lastUsedCategoryId, restoreEntry, revertEntry, updateEntry } from '@/db/entries';
 import { activeCategories, getCategory } from '@/db/queries';
 import type { Category, Entry } from '@/db/schema';
@@ -46,6 +48,7 @@ function initialState(request: EntrySheetRequest) {
         currency: entry.currency,
         expr: minorToExpression(entry.amount, entry.currency),
         categoryId: entry.categoryId,
+        accountId: entry.accountId,
         day: entry.epochDay,
         note: entry.note ?? '',
       };
@@ -59,6 +62,7 @@ function initialState(request: EntrySheetRequest) {
     currency: request.mode === 'add' ? request.currency : 'BDT',
     expr: '',
     categoryId: lastUsedCategoryId(type) ?? activeCategories(type)[0]?.id ?? null,
+    accountId: defaultAccountId(type),
     day: today(),
     note: '',
   };
@@ -98,6 +102,10 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
   const [type, setType] = useState<EntryType>(init.type);
   const [expr, setExpr] = useState(init.expr);
   const [categoryId, setCategoryId] = useState<number | null>(init.categoryId);
+  const [accountId, setAccountId] = useState(init.accountId);
+  // Once the user picks an account, switching Expense/Income doesn't change it.
+  const accountPicked = useRef(false);
+  const [accounts] = useState(() => pickerAccounts(original?.accountId));
   const [day, setDay] = useState(init.day);
   const [note, setNote] = useState(init.note);
   // Only focus() is used. (The sheet input's ref type differs between Android and web.)
@@ -122,6 +130,12 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
     if (next === type) return;
     setType(next);
     setCategoryId(lastUsedCategoryId(next) ?? activeCategories(next)[0]?.id ?? null);
+    if (!original && !accountPicked.current) setAccountId(defaultAccountId(next));
+  }
+
+  function pickAccount(id: number) {
+    accountPicked.current = true;
+    setAccountId(id);
   }
 
   function close() {
@@ -131,7 +145,7 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
 
   function save() {
     if (!canSave || value === null || categoryId === null) return;
-    const input = { categoryId, amount: value, currency, epochDay: day, note };
+    const input = { categoryId, accountId, amount: value, currency, epochDay: day, note };
     const now = today();
     if (original) {
       updateEntry(original.id, input);
@@ -140,7 +154,8 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
       const id = addEntry(input);
       const what = type === 'EXPENSE' ? 'Expense' : 'Income';
       const when = day === now ? '' : ` for ${formatDay(day, now)}`;
-      showSnackbar(`${what} of ${formatMoney(value, currency)} saved${when}`, {
+      const where = accounts.length > 1 ? ` · ${accounts.find((a) => a.id === accountId)?.name ?? ''}` : '';
+      showSnackbar(`${what} of ${formatMoney(value, currency)} saved${when}${where}`, {
         label: 'Undo',
         onPress: () => deleteEntry(id),
       });
@@ -203,6 +218,13 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
           </AppText>
         ) : null}
       </Pressable>
+
+      <AccountChips
+        accounts={accounts}
+        selectedId={accountId}
+        onSelect={pickAccount}
+        label={type === 'EXPENSE' ? 'Paid from' : 'Received in'}
+      />
 
       <CategoryGrid categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
 

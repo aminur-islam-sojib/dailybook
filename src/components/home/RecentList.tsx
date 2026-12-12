@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 // The gesture library's Pressable knows when a swipe started, so a swipe never also counts as a tap.
@@ -9,9 +10,17 @@ import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { Money } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
+import { deleteTransfer, restoreTransfer } from '@/db/accounts';
 import { deleteEntry, restoreEntry } from '@/db/entries';
 import { useLiveQuery } from '@/db/live';
-import { closingBalances, RECENT_DAYS, recentEntries } from '@/db/queries';
+import {
+  closingBalances,
+  hasSeveralAccounts,
+  RECENT_DAYS,
+  recentEntries,
+  type RecentTransfer,
+  recentTransfers,
+} from '@/db/queries';
 import { relativeDayLabel } from '@/lib/date';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -24,7 +33,20 @@ type Props = {
 };
 
 type Row = ReturnType<typeof recentEntries>[number];
-type Day = { day: number; spent: number; items: Row[] };
+type Item = { kind: 'entry'; row: Row } | { kind: 'transfer'; row: RecentTransfer };
+type Day = { day: number; spent: number; items: Item[] };
+
+/** Newest first; a transfer sorts above its fee (same moment). */
+function byTime(a: Item, b: Item) {
+  return (
+    b.row.epochDay - a.row.epochDay || b.row.at - a.row.at || (a.kind === 'transfer' ? -1 : 0) - (b.kind === 'transfer' ? -1 : 0)
+  );
+}
+
+function removeTransferWithUndo(id: number) {
+  const removed = deleteTransfer(id);
+  if (removed) showSnackbar('Transfer deleted', { label: 'Undo', onPress: () => restoreTransfer(removed) });
+}
 
 function removeWithUndo(id: number) {
   const removed = deleteEntry(id);
@@ -39,22 +61,29 @@ function removeWithUndo(id: number) {
 export const RecentList = memo(function RecentList({ currency, end, today, onEdit }: Props) {
   const t = useTheme();
   const load = useCallback(() => recentEntries(currency, end), [currency, end]);
-  const rows = useLiveQuery(['entries', 'categories'], load);
+  const rows = useLiveQuery(['entries', 'categories', 'accounts'], load);
+  const loadTransfers = useCallback(() => recentTransfers(currency, end), [currency, end]);
+  const moves = useLiveQuery(['transfers', 'accounts'], loadTransfers);
+  const showAccount = useLiveQuery(['accounts'], hasSeveralAccounts);
   const loadBalances = useCallback(() => closingBalances(currency, { start: end - RECENT_DAYS + 1, end }), [currency, end]);
-  const balances = useLiveQuery(['entries', 'categories', 'loan_entries'], loadBalances);
+  const balances = useLiveQuery(['entries', 'categories', 'loan_entries', 'adjustments'], loadBalances);
 
   const days = useMemo(() => {
+    const items: Item[] = [
+      ...rows.map((row) => ({ kind: 'entry' as const, row })),
+      ...moves.map((row) => ({ kind: 'transfer' as const, row })),
+    ].sort(byTime);
     const groups: Day[] = [];
-    for (const r of rows) {
+    for (const it of items) {
       let g = groups.at(-1);
-      if (!g || g.day !== r.epochDay) groups.push((g = { day: r.epochDay, spent: 0, items: [] }));
-      g.items.push(r);
-      if (r.type === 'EXPENSE') g.spent += r.amount;
+      if (!g || g.day !== it.row.epochDay) groups.push((g = { day: it.row.epochDay, spent: 0, items: [] }));
+      g.items.push(it);
+      if (it.kind === 'entry' && it.row.type === 'EXPENSE') g.spent += it.row.amount;
     }
     return groups;
-  }, [rows]);
+  }, [rows, moves]);
 
-  if (rows.length === 0) return null;
+  if (days.length === 0) return null;
 
   return (
     <View style={styles.wrap}>
@@ -86,9 +115,13 @@ export const RecentList = memo(function RecentList({ currency, end, today, onEdi
               </AppText>
             </View>
           </View>
-          {g.items.map((r) => (
-            <EntryRow key={r.id} row={r} currency={currency} onEdit={onEdit} />
-          ))}
+          {g.items.map((it) =>
+            it.kind === 'entry' ? (
+              <EntryRow key={`e${it.row.id}`} row={it.row} currency={currency} showAccount={showAccount} onEdit={onEdit} />
+            ) : (
+              <TransferRow key={`t${it.row.id}`} row={it.row} currency={currency} />
+            ),
+          )}
         </View>
       ))}
     </View>
@@ -98,14 +131,18 @@ export const RecentList = memo(function RecentList({ currency, end, today, onEdi
 const EntryRow = memo(function EntryRow({
   row: r,
   currency,
+  showAccount,
   onEdit,
 }: {
   row: Row;
   currency: string;
+  showAccount: boolean;
   onEdit: (id: number) => void;
 }) {
   const t = useTheme();
   const income = r.type === 'INCOME';
+  // "bKash · Lunch with Rony": where the money went, then the note.
+  const detail = [showAccount ? r.accountName : null, r.note].filter(Boolean).join(' · ');
   return (
     <Swipeable
       friction={1.5}
@@ -137,9 +174,9 @@ const EntryRow = memo(function EntryRow({
           <AppText variant="label" numberOfLines={1}>
             {r.categoryName}
           </AppText>
-          {r.note ? (
+          {detail ? (
             <AppText variant="small" color={t.c.textMuted} numberOfLines={1}>
-              {r.note}
+              {detail}
             </AppText>
           ) : null}
         </View>
@@ -151,6 +188,53 @@ const EntryRow = memo(function EntryRow({
           color={income ? t.c.income : t.c.text}
           style={styles.bold}
         />
+      </Pressable>
+    </Swipeable>
+  );
+});
+
+/** "bKash → Cash": grey, no sign, because it doesn't change the total. */
+const TransferRow = memo(function TransferRow({ row: r, currency }: { row: RecentTransfer; currency: string }) {
+  const t = useTheme();
+  return (
+    <Swipeable
+      friction={1.5}
+      rightThreshold={80}
+      overshootRight={false}
+      onSwipeableOpen={() => removeTransferWithUndo(r.id)}
+      renderRightActions={() => (
+        <View style={[styles.deleteAction, { backgroundColor: t.c.expense, borderRadius: t.radius.tile }]}>
+          <Icon name="trash-can-outline" size={22} color={t.c.onPrimary} />
+          <AppText variant="small" color={t.c.onPrimary} style={styles.bold}>
+            Delete
+          </AppText>
+        </View>
+      )}
+    >
+      <Pressable
+        onPress={() => router.push({ pathname: '/transfer', params: { id: String(r.id) } })}
+        accessibilityRole="button"
+        accessibilityLabel={`Transfer, ${r.fromName} to ${r.toName}`}
+        accessibilityHint="Opens the transfer to edit it. Swipe left to delete."
+        accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'delete') removeTransferWithUndo(r.id);
+        }}
+        android_ripple={{ color: t.c.border }}
+        style={[styles.row, { backgroundColor: t.c.surface }]}
+      >
+        <View style={[styles.moveIcon, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
+          <Icon name="swap-vertical" size={22} color={t.c.textMuted} />
+        </View>
+        <View style={styles.grow}>
+          <AppText variant="label" numberOfLines={1}>
+            {r.fromName} → {r.toName}
+          </AppText>
+          <AppText variant="small" color={t.c.textMuted} numberOfLines={1}>
+            {r.note ? `Transfer · ${r.note}` : 'Transfer'}
+          </AppText>
+        </View>
+        <Money minor={r.amount} currency={currency} variant="label" color={t.c.textMuted} style={styles.bold} />
       </Pressable>
     </Swipeable>
   );
@@ -188,4 +272,5 @@ const styles = StyleSheet.create({
   },
   grow: { flex: 1 },
   bold: { fontWeight: '700' },
+  moveIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccountChips } from '@/components/AccountChips';
 import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
@@ -20,6 +21,7 @@ import { Tabs } from '@/components/home/Tabs';
 import { IconButton } from '@/components/IconButton';
 import { CurrencySign } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
+import { defaultAccountId, pickerAccounts } from '@/db/accounts';
 import { useLiveQuery } from '@/db/live';
 import {
   addLoan,
@@ -61,6 +63,7 @@ function initial(params: Params, mainCurrency: string) {
       dir: original.dir,
       currency: original.currency,
       expr: minorToExpression(original.amount, original.currency),
+      accountId: original.accountId,
       day: original.epochDay,
       note: original.note ?? '',
     };
@@ -74,6 +77,7 @@ function initial(params: Params, mainCurrency: string) {
     dir: (params.dir === 'GOT' ? 'GOT' : 'GAVE') as LoanDir,
     currency,
     expr: Number.isSafeInteger(amount) && amount > 0 ? minorToExpression(amount, currency) : '',
+    accountId: defaultAccountId('LOAN'),
     day: today(),
     note: '',
   };
@@ -101,6 +105,8 @@ export default function LoanEditScreen() {
   const [expr, setExpr] = useState(init.expr);
   const [day, setDay] = useState(init.day);
   const [note, setNote] = useState(init.note);
+  const [accountId, setAccountId] = useState(init.accountId);
+  const [accounts] = useState(() => pickerAccounts(init.original?.accountId));
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const amountInput = useRef<TextInputInstance>(null);
@@ -144,7 +150,7 @@ export default function LoanEditScreen() {
   function save() {
     if (personId === null || !person) return fail('Pick who it was with.');
     if (value === null || value <= 0) return fail('Type an amount more than zero.');
-    const input = { personId, dir, amount: value, currency, epochDay: day, note };
+    const input = { personId, dir, accountId, amount: value, currency, epochDay: day, note };
     try {
       if (original) {
         updateLoan(original.id, input);
@@ -255,6 +261,13 @@ export default function LoanEditScreen() {
             <AppText variant="small">Full amount {formatMoney(Math.abs(before), currency)}</AppText>
           </Pressable>
         ) : null}
+
+        <AccountChips
+          accounts={accounts}
+          selectedId={accountId}
+          onSelect={setAccountId}
+          label={dir === 'GAVE' ? 'Paid from' : 'Received in'}
+        />
 
         {/* Who */}
         <View style={styles.section}>

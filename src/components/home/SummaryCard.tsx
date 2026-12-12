@@ -19,6 +19,7 @@ export const SummaryCard = memo(function SummaryCard({ summary, currency, previo
   const showCarry = summary.carriedOver !== 0;
   const showLent = summary.lent > 0;
   const showGot = summary.gotBack > 0;
+  const showAdjusted = summary.adjusted !== 0;
 
   return (
     <View style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
@@ -33,7 +34,7 @@ export const SummaryCard = memo(function SummaryCard({ summary, currency, previo
           <Money minor={summary.balance} currency={currency} variant="amount" fit />
         </Column>
       </View>
-      {showCarry || showLent || showGot ? (
+      {showCarry || showLent || showGot || showAdjusted ? (
         <View style={[styles.notes, { borderTopColor: t.c.border }]}>
           {showCarry ? (
             <AppText variant="small" color={t.c.textMuted}>
@@ -45,6 +46,12 @@ export const SummaryCard = memo(function SummaryCard({ summary, currency, previo
               Loans this month: {showLent ? <>{m(summary.lent)} lent</> : null}
               {showLent && showGot ? ', ' : null}
               {showGot ? <>{m(summary.gotBack)} paid back</> : null}
+            </AppText>
+          ) : null}
+          {showAdjusted ? (
+            <AppText variant="small" color={t.c.textMuted}>
+              Balance corrections this month:{' '}
+              <Money minor={summary.adjusted} currency={currency} variant="small" sign="always" color={t.c.textMuted} />
             </AppText>
           ) : null}
         </View>

@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { EntrySheet, type EntrySheetRequest } from '@/components/entry/EntrySheet';
 import { BOTTOM_ACTIONS_HEIGHT, BottomActions } from '@/components/home/BottomActions';
+import { AccountsCard } from '@/components/home/AccountsCard';
+import { AccountsSetupCard } from '@/components/home/AccountsSetupCard';
 import { BreakdownCard } from '@/components/home/BreakdownCard';
 import { PeriodSwitcher } from '@/components/home/PeriodSwitcher';
 import { RecentList } from '@/components/home/RecentList';
@@ -40,13 +42,13 @@ export default function Home() {
 
   // Which currency is shown (a switcher appears once a second currency has data).
   const loadCurrencies = useCallback(() => currenciesInUse(mainCurrency), [mainCurrency]);
-  const currencies = useLiveQuery(['entries', 'loan_entries'], loadCurrencies);
+  const currencies = useLiveQuery(['entries', 'loan_entries', 'transfers', 'adjustments'], loadCurrencies);
   const [picked, setPicked] = useState<string | null>(null);
   const currency = picked && currencies.includes(picked) ? picked : mainCurrency;
 
-  const anyData = useLiveQuery(['entries', 'loan_entries'], hasAnyData);
+  const anyData = useLiveQuery(['entries', 'loan_entries', 'transfers', 'adjustments'], hasAnyData);
   const loadSummary = useCallback(() => periodSummary(currency, range), [currency, range]);
-  const summary = useLiveQuery(['entries', 'categories', 'loan_entries'], loadSummary);
+  const summary = useLiveQuery(['entries', 'categories', 'loan_entries', 'adjustments'], loadSummary);
 
   // Add / Edit sheet. `opened` remounts the form each time so it starts fresh.
   const sheet = useRef<BottomSheetModal>(null);
@@ -121,8 +123,12 @@ export default function Home() {
             ) : null}
 
             <SummaryCard summary={summary} currency={currency} previousMonthName={prevMonthName} />
+          
+           
             <BreakdownCard currency={currency} range={range} monthName={monthName} />
             {isCurrent ? <TodayCard currency={currency} day={todayDay} /> : null}
+            <AccountsSetupCard />
+            <AccountsCard currency={currency} range={range} />
             {/* A past month shows its own last 7 days. */}
             <RecentList currency={currency} end={Math.min(todayDay, range.end)} today={todayDay} onEdit={onEdit} />
           </>

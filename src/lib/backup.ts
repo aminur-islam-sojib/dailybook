@@ -1,4 +1,4 @@
-import type { Category, Entry, LoanEntry, Person } from '@/db/schema';
+import type { Account, Adjustment, Category, Entry, LoanEntry, Person, Transfer } from '@/db/schema';
 import type { ThemeMode } from '@/storage/settings';
 
 import { parseCoinPieBackup } from './coinpie';
@@ -8,15 +8,31 @@ import { parseCoinPieBackup } from './coinpie';
  * restore gives back exactly the same data. Plain JSON, one file.
  */
 
-export const BACKUP_FORMAT = 1;
+/** 1: categories, entries, people, loans. 2 (Dec 2026): + accounts, transfers, adjustments. */
+export const BACKUP_FORMAT = 2;
+
+/** Account 1, which always exists. Format-1 backups put everything here. */
+export const DEFAULT_CASH_ACCOUNT: Account = {
+  id: 1,
+  name: 'Cash',
+  kind: 'CASH',
+  icon: 'cash',
+  color: '#1FA37A',
+  position: 1,
+  archivedAt: null,
+  createdAt: 0,
+};
 
 export type BackupSettings = { mainCurrency?: string; themeMode?: ThemeMode; textScale?: number };
 
 export type BackupData = {
+  accounts: Account[];
   categories: Category[];
   entries: Entry[];
   people: Person[];
   loanEntries: LoanEntry[];
+  transfers: Transfer[];
+  adjustments: Adjustment[];
 };
 
 export type DaybookBackup = BackupData & {
@@ -60,6 +76,9 @@ export function folderLabel(uri: string): string {
 
 export type BackupSummary = {
   entries: number;
+  /** Active accounts. */
+  accounts: number;
+  transfers: number;
   categories: number;
   people: number;
   loans: number;
@@ -72,13 +91,15 @@ export function summarizeBackup(b: BackupData): BackupSummary {
   let firstDay: number | null = null;
   let lastDay: number | null = null;
   const currencies = new Set<string>();
-  for (const r of [...b.entries, ...b.loanEntries]) {
+  for (const r of [...b.entries, ...b.loanEntries, ...b.transfers, ...b.adjustments]) {
     if (firstDay === null || r.epochDay < firstDay) firstDay = r.epochDay;
     if (lastDay === null || r.epochDay > lastDay) lastDay = r.epochDay;
     currencies.add(r.currency);
   }
   return {
     entries: b.entries.length,
+    accounts: b.accounts.filter((a) => a.archivedAt === null).length,
+    transfers: b.transfers.length,
     categories: b.categories.filter((c) => c.archivedAt === null).length,
     people: b.people.length,
     loans: b.loanEntries.length,
@@ -137,8 +158,16 @@ function field(where: string) {
   };
 }
 
-function rows<T>(root: Obj, key: string, label: string, read: (o: Obj, f: ReturnType<typeof field>) => T & { id: number }): T[] {
+function rows<T>(
+  root: Obj,
+  key: string,
+  label: string,
+  read: (o: Obj, f: ReturnType<typeof field>) => T & { id: number },
+  /** Used when the list isn't in the file (older formats). */
+  missing?: T[],
+): T[] {
   const list = root[key];
+  if (list === undefined && missing) return missing;
   if (!Array.isArray(list)) throw new Invalid(`The file has no ${key} list.`);
   const ids = new Set<number>();
   return list.map((raw, i) => {
@@ -168,6 +197,11 @@ function amount(f: ReturnType<typeof field>, o: Obj): number {
   return a;
 }
 
+/** Format 1 had no accounts: every row belongs to Cash. */
+function accountOf(f: ReturnType<typeof field>, o: Obj, format: number): number {
+  return format < 2 ? DEFAULT_CASH_ACCOUNT.id : f.int(o, 'accountId');
+}
+
 /** Checks every row, so a restore never stops half way on bad data. */
 export function parseDaybookBackup(text: string): ParseResult {
   let root: unknown;
@@ -186,11 +220,29 @@ export function parseDaybookBackup(text: string): ParseResult {
     }
     return { ok: false, error: "This file isn't a DayBook backup." };
   }
-  if (typeof o.format !== 'number' || o.format > BACKUP_FORMAT) {
+  if (typeof o.format !== 'number' || !Number.isInteger(o.format) || o.format < 1 || o.format > BACKUP_FORMAT) {
     return { ok: false, error: 'This backup was made by a newer version of DayBook. Update the app, then try again.' };
   }
 
+  const format = o.format;
+  const exportedAt = typeof o.exportedAt === 'number' && Number.isFinite(o.exportedAt) ? o.exportedAt : 0;
   try {
+    const accounts = rows<Account>(
+      o,
+      'accounts',
+      'Account',
+      (r, f) => ({
+        id: f.int(r, 'id'),
+        name: f.str(r, 'name', 200),
+        kind: f.oneOf(r, 'kind', ['CASH', 'MOBILE', 'BANK', 'OTHER'] as const),
+        icon: f.str(r, 'icon', 100),
+        color: f.str(r, 'color', 20),
+        position: f.int(r, 'position'),
+        archivedAt: f.optInt(r, 'archivedAt'),
+        createdAt: f.int(r, 'createdAt'),
+      }),
+      format < 2 ? [{ ...DEFAULT_CASH_ACCOUNT, createdAt: exportedAt }] : undefined,
+    );
     const categories = rows<Category>(o, 'categories', 'Category', (r, f) => ({
       id: f.int(r, 'id'),
       name: f.str(r, 'name', 200),
@@ -207,6 +259,7 @@ export function parseDaybookBackup(text: string): ParseResult {
       amount: amount(f, r),
       currency: f.str(r, 'currency', CURRENCY_MAX),
       categoryId: f.int(r, 'categoryId'),
+      accountId: accountOf(f, r, format),
       epochDay: day(f, r),
       note: f.optStr(r, 'note'),
       createdAt: f.int(r, 'createdAt'),
@@ -224,13 +277,71 @@ export function parseDaybookBackup(text: string): ParseResult {
       dir: f.oneOf(r, 'dir', ['GAVE', 'GOT'] as const),
       amount: amount(f, r),
       currency: f.str(r, 'currency', CURRENCY_MAX),
+      accountId: accountOf(f, r, format),
       epochDay: day(f, r),
       note: f.optStr(r, 'note'),
       createdAt: f.int(r, 'createdAt'),
     }));
+    const transfers = rows<Transfer>(
+      o,
+      'transfers',
+      'Transfer',
+      (r, f) => ({
+        id: f.int(r, 'id'),
+        fromAccountId: f.int(r, 'fromAccountId'),
+        toAccountId: f.int(r, 'toAccountId'),
+        amount: amount(f, r),
+        currency: f.str(r, 'currency', CURRENCY_MAX),
+        epochDay: day(f, r),
+        note: f.optStr(r, 'note'),
+        feeEntryId: f.optInt(r, 'feeEntryId'),
+        createdAt: f.int(r, 'createdAt'),
+        updatedAt: f.int(r, 'updatedAt'),
+      }),
+      format < 2 ? [] : undefined,
+    );
+    const adjustments = rows<Adjustment>(
+      o,
+      'adjustments',
+      'Balance correction',
+      (r, f) => {
+        const a = f.int(r, 'amount');
+        if (a === 0) throw new Invalid('A balance correction is zero.');
+        return {
+          id: f.int(r, 'id'),
+          accountId: f.int(r, 'accountId'),
+          amount: a,
+          currency: f.str(r, 'currency', CURRENCY_MAX),
+          epochDay: day(f, r),
+          note: f.optStr(r, 'note'),
+          createdAt: f.int(r, 'createdAt'),
+        };
+      },
+      format < 2 ? [] : undefined,
+    );
 
-    // References and the one-active-name-per-type rule, checked here so the
+    // References and the one-active-name rules, checked here so the
     // database never rejects a restore half way.
+    const accountIds = new Set(accounts.map((a) => a.id));
+    if (!accountIds.has(DEFAULT_CASH_ACCOUNT.id)) throw new Invalid('Account 1 (Cash) is missing.');
+    const noAccount = [...entries, ...loanEntries, ...adjustments].find((r) => !accountIds.has(r.accountId));
+    if (noAccount) throw new Invalid(`A record points to account ${noAccount.accountId}, which isn't in the file.`);
+    const entryIds = new Set(entries.map((e) => e.id));
+    const feeEntries = new Set<number>();
+    for (const t of transfers) {
+      if (!accountIds.has(t.fromAccountId) || !accountIds.has(t.toAccountId)) throw new Invalid('A transfer points to an account that isn\'t in the file.');
+      if (t.fromAccountId === t.toAccountId) throw new Invalid('A transfer goes from an account to itself.');
+      if (t.feeEntryId !== null) {
+        if (!entryIds.has(t.feeEntryId) || feeEntries.has(t.feeEntryId)) throw new Invalid('A transfer fee points to a wrong entry.');
+        feeEntries.add(t.feeEntryId);
+      }
+    }
+    const activeAccounts = new Set<string>();
+    for (const a of accounts) {
+      if (a.archivedAt !== null) continue;
+      if (activeAccounts.has(a.name)) throw new Invalid(`Two accounts are both called "${a.name}".`);
+      activeAccounts.add(a.name);
+    }
     const catIds = new Set(categories.map((c) => c.id));
     const badEntry = entries.find((e) => !catIds.has(e.categoryId));
     if (badEntry) throw new Invalid(`An entry points to category ${badEntry.categoryId}, which isn't in the file.`);
@@ -245,10 +356,21 @@ export function parseDaybookBackup(text: string): ParseResult {
       active.add(k);
     }
 
-    const exportedAt = typeof o.exportedAt === 'number' && Number.isFinite(o.exportedAt) ? o.exportedAt : 0;
     return {
       ok: true,
-      backup: { app: 'Daybook', format: BACKUP_FORMAT, exportedAt, settings: readSettings(o.settings), categories, entries, people, loanEntries },
+      backup: {
+        app: 'Daybook',
+        format: BACKUP_FORMAT,
+        exportedAt,
+        settings: readSettings(o.settings),
+        accounts,
+        categories,
+        entries,
+        people,
+        loanEntries,
+        transfers,
+        adjustments,
+      },
     };
   } catch (e) {
     if (e instanceof Invalid) return { ok: false, error: `This backup is damaged and can't be restored. ${e.message}` };

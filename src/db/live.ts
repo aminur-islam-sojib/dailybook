@@ -17,7 +17,7 @@ import { sqlite } from './client';
  * batches change events so a bulk write causes one re-run per screen.
  */
 
-export type TableName = 'categories' | 'entries' | 'people' | 'loan_entries' | 'meta';
+export type TableName = 'accounts' | 'categories' | 'entries' | 'people' | 'loan_entries' | 'transfers' | 'adjustments' | 'meta';
 
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();

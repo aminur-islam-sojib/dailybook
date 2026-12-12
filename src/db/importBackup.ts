@@ -18,7 +18,9 @@ export type ImportResult = {
 /**
  * Writes prepared backup rows in one transaction.
  *
- * replace: deletes all entries, categories, people and loans first.
+ * replace: deletes all entries, categories, people, loans, transfers and
+ *          balance corrections first (accounts stay).
+ * Imported rows go into Cash (account 1): CoinPie has no accounts.
  * merge:   keeps existing data and skips rows already imported, so importing
  *          the same backup twice adds nothing. A backup category goes to the
  *          category with the same type and name (ignoring case): an active one
@@ -41,6 +43,9 @@ export function importRows(sql: SqlExecutor, rows: ImportRows, mode: ImportMode,
   sql.transaction(() => {
     if (mode === 'replace') {
       // "WHERE 1" makes SQLite report every deleted row, so open screens refresh.
+      // Accounts stay; everything recorded in them goes.
+      sql.run('DELETE FROM transfers WHERE 1');
+      sql.run('DELETE FROM adjustments WHERE 1');
       sql.run('DELETE FROM loan_entries WHERE 1');
       sql.run('DELETE FROM entries WHERE 1');
       sql.run('DELETE FROM people WHERE 1');

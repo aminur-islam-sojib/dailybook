@@ -14,7 +14,16 @@ import { type LoanEntry, loanEntries, type Person, people } from './schema';
  */
 export type LoanDir = 'GAVE' | 'GOT';
 
-export type LoanInput = { personId: number; dir: LoanDir; amount: number; currency: string; epochDay: number; note: string | null };
+export type LoanInput = {
+  personId: number;
+  dir: LoanDir;
+  amount: number;
+  currency: string;
+  epochDay: number;
+  note: string | null;
+  /** Which account the money left or came into. Left out: unchanged (new records: Cash). */
+  accountId?: number;
+};
 
 /** A problem the user can fix (shown as-is). */
 export class LoanError extends Error {}

@@ -10,7 +10,7 @@ import { createTestDatabase } from './testing/nodeSqlite';
 
 type T = ReturnType<typeof createTestDatabase>;
 
-const TABLES = ['categories', 'entries', 'people', 'loan_entries'] as const;
+const TABLES = ['accounts', 'categories', 'entries', 'people', 'loan_entries', 'transfers', 'adjustments'] as const;
 
 /** Every row of every table exactly as SQLite stores it. */
 function dump(t: T) {
@@ -31,6 +31,17 @@ function fillWithData(t: T) {
     INSERT INTO loan_entries (person_id, dir, amount, currency, epoch_day, note, created_at)
       VALUES ((SELECT id FROM people WHERE name = 'Tania'), 'GOT', 99, 'EUR', 20801, 'Settled up', 41);
     DELETE FROM entries WHERE id = 2;
+    INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (2, 'bKash', 'MOBILE', 'cellphone', '#E2136E', 2, 50);
+    INSERT INTO accounts (id, name, kind, icon, color, position, archived_at, created_at) VALUES (3, 'Old bank', 'BANK', 'bank', '#2F80ED', 3, 60, 51);
+    UPDATE entries SET account_id = 2 WHERE id % 3 = 0;
+    UPDATE loan_entries SET account_id = 3 WHERE id = (SELECT MIN(id) FROM loan_entries);
+    INSERT INTO entries (amount, currency, category_id, account_id, epoch_day, note, created_at, updated_at)
+      VALUES (1850, 'BDT', 1, 2, 20802, 'Transfer fee: bKash → Cash', 70, 70);
+    INSERT INTO transfers (from_account_id, to_account_id, amount, currency, epoch_day, note, fee_entry_id, created_at, updated_at)
+      VALUES (2, 1, 100000, 'BDT', 20802, NULL, (SELECT MAX(id) FROM entries), 70, 70);
+    INSERT INTO transfers (from_account_id, to_account_id, amount, currency, epoch_day, note, created_at, updated_at)
+      VALUES (1, 3, 500, 'BDT', 20803, 'ATM', 71, 72);
+    INSERT INTO adjustments (account_id, amount, currency, epoch_day, note, created_at) VALUES (2, -4200, 'BDT', 20804, NULL, 80);
   `);
 }
 
@@ -41,8 +52,16 @@ describe('backup and restore', () => {
     const before = dump(t);
 
     const text = serializeBackup(createBackup(t.executor, { mainCurrency: 'BDT', themeMode: 'dark', textScale: 1.15 }, 1234));
-    wipeAllData(t.executor);
-    expect(dump(t)).toEqual({ categories: [], entries: [], people: [], loan_entries: [] });
+    wipeAllData(t.executor, 777);
+    expect(dump(t)).toEqual({
+      accounts: [{ id: 1, name: 'Cash', kind: 'CASH', icon: 'cash', color: '#1FA37A', position: 1, archived_at: null, created_at: 777 }],
+      categories: [],
+      entries: [],
+      people: [],
+      loan_entries: [],
+      transfers: [],
+      adjustments: [],
+    });
 
     const parsed = parseDaybookBackup(text);
     if (!parsed.ok) throw new Error(parsed.error);
@@ -87,6 +106,36 @@ describe('backup and restore', () => {
     broken.entries.push({ ...broken.entries[0]!, id: 999, categoryId: 4242 }); // no such category
     expect(() => restoreBackup(t.executor, broken)).toThrow();
     expect(dump(t)).toEqual(before);
+  });
+
+  it('restores a format-1 file (before accounts) with everything in Cash', () => {
+    const t = createTestDatabase();
+    fillWithData(t);
+    const { accounts: _a, transfers: _t, adjustments: _j, ...v1 } = createBackup(t.executor, {}, 5);
+    const old = {
+      ...v1,
+      format: 1,
+      entries: v1.entries.filter((e) => e.note?.startsWith('Transfer fee') !== true).map(({ accountId: _x, ...e }) => e),
+      loanEntries: v1.loanEntries.map(({ accountId: _x, ...l }) => l),
+    };
+    const parsed = parseDaybookBackup(JSON.stringify(old));
+    if (!parsed.ok) throw new Error(parsed.error);
+    restoreBackup(t.executor, parsed.backup);
+    expect(t.raw.prepare('SELECT id, name FROM accounts').all()).toEqual([{ id: 1, name: 'Cash' }]);
+    expect(t.raw.prepare('SELECT DISTINCT account_id FROM entries UNION SELECT DISTINCT account_id FROM loan_entries').all()).toEqual([
+      { account_id: 1 },
+    ]);
+    expect(t.raw.prepare('SELECT count(*) AS n FROM transfers').get()).toEqual({ n: 0 });
+  });
+
+  it('a CoinPie replace-import clears transfers and corrections but keeps the accounts', () => {
+    const t = createTestDatabase();
+    fillWithData(t);
+    importRows(t.executor, buildImportRows(sampleBackup(), { mergeSameNamePeople: true, keepLoanCategoryEntries: true, currency: 'BDT' }), 'replace', 1);
+    expect(t.raw.prepare('SELECT count(*) AS n FROM transfers').get()).toEqual({ n: 0 });
+    expect(t.raw.prepare('SELECT count(*) AS n FROM adjustments').get()).toEqual({ n: 0 });
+    expect(t.raw.prepare('SELECT count(*) AS n FROM accounts').get()).toEqual({ n: 3 });
+    expect(t.raw.prepare('SELECT DISTINCT account_id FROM entries').all()).toEqual([{ account_id: 1 }]);
   });
 
   it('remembers the last backup', () => {

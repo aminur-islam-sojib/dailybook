@@ -103,7 +103,11 @@ function DatabaseSection() {
       <Row label="Entries (live)" value={String(count)} />
       <Row label="Write → screen updated" value={liveMs === null ? '—' : `${liveMs.toFixed(0)} ms`} />
       <View style={styles.buttons}>
-        <Button label="+5,000 test rows" disabled={busy} onPress={() => run('Insert 5,000', () => insertTestEntries(5000, today()))} />
+        <Button
+          label="+5,000 test rows"
+          disabled={busy}
+          onPress={() => run('Insert 5,000', () => insertTestEntries(5000, today()))}
+        />
         <Button label="Delete test rows" disabled={busy} onPress={() => run('Delete test rows', deleteTestEntries)} />
         <Button label="Time month query" disabled={busy} onPress={timeQuery} />
       </View>

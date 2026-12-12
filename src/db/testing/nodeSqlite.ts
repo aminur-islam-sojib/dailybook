@@ -17,8 +17,13 @@ import * as schema from '../schema';
 export function createTestDatabase() {
   const raw = new DatabaseSync(':memory:');
   raw.exec('PRAGMA foreign_keys = ON');
-  const migration = readFileSync(path.join(import.meta.dirname, '../../../drizzle/0000_init.sql'), 'utf8');
-  for (const stmt of migration.split('--> statement-breakpoint')) raw.exec(stmt);
+  // Every migration in journal order, exactly what the phone runs.
+  const dir = path.join(import.meta.dirname, '../../../drizzle');
+  const journal = JSON.parse(readFileSync(path.join(dir, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] };
+  for (const { tag } of journal.entries) {
+    const migration = readFileSync(path.join(dir, `${tag}.sql`), 'utf8');
+    for (const stmt of migration.split('--> statement-breakpoint')) raw.exec(stmt);
+  }
 
   const toParams = (params: unknown) => ((params ?? []) as SQLInputValue[]).map((p) => (typeof p === 'boolean' ? Number(p) : p));
 

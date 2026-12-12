@@ -71,7 +71,7 @@ describe('periodSummary', () => {
   });
   it('is all zero for an empty month', () => {
     expect(q.periodSummary('BDT', monthRange(2026, 10))).toEqual({
-      income: 0, expense: 0, lent: 0, gotBack: 0, carriedOver: 0, balance: 0,
+      income: 0, expense: 0, lent: 0, gotBack: 0, adjusted: 0, carriedOver: 0, balance: 0,
     });
   });
 });

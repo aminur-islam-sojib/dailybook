@@ -1,12 +1,43 @@
-import { type BackupData, BACKUP_FORMAT, type BackupSettings, type DaybookBackup } from '@/lib/backup';
+import { type BackupData, BACKUP_FORMAT, type BackupSettings, type DaybookBackup, DEFAULT_CASH_ACCOUNT } from '@/lib/backup';
 
 import type { SqlExecutor } from './executor';
 
 /**
- * Daybook backup and restore. Works on raw SQL through SqlExecutor so the
+ * DayBook backup and restore. Works on raw SQL through SqlExecutor so the
  * tests run the exact code the phone runs.
  */
 
+type AccountRow = {
+  id: number;
+  name: string;
+  kind: 'CASH' | 'MOBILE' | 'BANK' | 'OTHER';
+  icon: string;
+  color: string;
+  position: number;
+  archived_at: number | null;
+  created_at: number;
+};
+type TransferRow = {
+  id: number;
+  from_account_id: number;
+  to_account_id: number;
+  amount: number;
+  currency: string;
+  epoch_day: number;
+  note: string | null;
+  fee_entry_id: number | null;
+  created_at: number;
+  updated_at: number;
+};
+type AdjustmentRow = {
+  id: number;
+  account_id: number;
+  amount: number;
+  currency: string;
+  epoch_day: number;
+  note: string | null;
+  created_at: number;
+};
 type CategoryRow = {
   id: number;
   name: string;
@@ -23,6 +54,7 @@ type EntryRow = {
   amount: number;
   currency: string;
   category_id: number;
+  account_id: number;
   epoch_day: number;
   note: string | null;
   created_at: number;
@@ -35,6 +67,7 @@ type LoanRow = {
   dir: 'GAVE' | 'GOT';
   amount: number;
   currency: string;
+  account_id: number;
   epoch_day: number;
   note: string | null;
   created_at: number;
@@ -43,6 +76,16 @@ type LoanRow = {
 /** Every row of every data table, ordered by id. */
 export function readBackupData(sql: SqlExecutor): BackupData {
   return {
+    accounts: sql.all<AccountRow>('SELECT * FROM accounts ORDER BY id').map((r) => ({
+      id: r.id,
+      name: r.name,
+      kind: r.kind,
+      icon: r.icon,
+      color: r.color,
+      position: r.position,
+      archivedAt: r.archived_at,
+      createdAt: r.created_at,
+    })),
     categories: sql.all<CategoryRow>('SELECT * FROM categories ORDER BY id').map((r) => ({
       id: r.id,
       name: r.name,
@@ -59,6 +102,7 @@ export function readBackupData(sql: SqlExecutor): BackupData {
       amount: r.amount,
       currency: r.currency,
       categoryId: r.category_id,
+      accountId: r.account_id,
       epochDay: r.epoch_day,
       note: r.note,
       createdAt: r.created_at,
@@ -76,6 +120,28 @@ export function readBackupData(sql: SqlExecutor): BackupData {
       dir: r.dir,
       amount: r.amount,
       currency: r.currency,
+      accountId: r.account_id,
+      epochDay: r.epoch_day,
+      note: r.note,
+      createdAt: r.created_at,
+    })),
+    transfers: sql.all<TransferRow>('SELECT * FROM transfers ORDER BY id').map((r) => ({
+      id: r.id,
+      fromAccountId: r.from_account_id,
+      toAccountId: r.to_account_id,
+      amount: r.amount,
+      currency: r.currency,
+      epochDay: r.epoch_day,
+      note: r.note,
+      feeEntryId: r.fee_entry_id,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    })),
+    adjustments: sql.all<AdjustmentRow>('SELECT * FROM adjustments ORDER BY id').map((r) => ({
+      id: r.id,
+      accountId: r.account_id,
+      amount: r.amount,
+      currency: r.currency,
       epochDay: r.epoch_day,
       note: r.note,
       createdAt: r.created_at,
@@ -88,16 +154,36 @@ export function createBackup(sql: SqlExecutor, settings: BackupSettings, now: nu
 }
 
 function deleteAll(sql: SqlExecutor) {
-  // "WHERE 1" makes SQLite report every deleted row, so open screens refresh.
+  // Children first, for the foreign keys. "WHERE 1" makes SQLite report every
+  // deleted row, so open screens refresh.
+  sql.run('DELETE FROM transfers WHERE 1');
+  sql.run('DELETE FROM adjustments WHERE 1');
   sql.run('DELETE FROM loan_entries WHERE 1');
   sql.run('DELETE FROM entries WHERE 1');
   sql.run('DELETE FROM people WHERE 1');
   sql.run('DELETE FROM categories WHERE 1');
+  sql.run('DELETE FROM accounts WHERE 1');
 }
 
-/** Deletes every category, entry, person and loan record. */
-export function wipeAllData(sql: SqlExecutor): void {
-  sql.transaction(() => deleteAll(sql));
+function insertAccount(sql: SqlExecutor, a: BackupData['accounts'][number]) {
+  sql.run('INSERT INTO accounts (id, name, kind, icon, color, position, archived_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+    a.id,
+    a.name,
+    a.kind,
+    a.icon,
+    a.color,
+    a.position,
+    a.archivedAt,
+    a.createdAt,
+  ]);
+}
+
+/** Deletes everything: categories, entries, people, loans, accounts, transfers. A fresh Cash account is made again. */
+export function wipeAllData(sql: SqlExecutor, now: number = Date.now()): void {
+  sql.transaction(() => {
+    deleteAll(sql);
+    insertAccount(sql, { ...DEFAULT_CASH_ACCOUNT, createdAt: now });
+  });
 }
 
 /**
@@ -108,6 +194,7 @@ export function wipeAllData(sql: SqlExecutor): void {
 export function restoreBackup(sql: SqlExecutor, b: BackupData): void {
   sql.transaction(() => {
     deleteAll(sql);
+    for (const a of b.accounts) insertAccount(sql, a);
     for (const c of b.categories) {
       sql.run(
         'INSERT INTO categories (id, name, type, icon, is_emoji, color, position, archived_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -119,15 +206,32 @@ export function restoreBackup(sql: SqlExecutor, b: BackupData): void {
     }
     for (const e of b.entries) {
       sql.run(
-        'INSERT INTO entries (id, amount, currency, category_id, epoch_day, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [e.id, e.amount, e.currency, e.categoryId, e.epochDay, e.note, e.createdAt, e.updatedAt],
+        'INSERT INTO entries (id, amount, currency, category_id, account_id, epoch_day, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [e.id, e.amount, e.currency, e.categoryId, e.accountId, e.epochDay, e.note, e.createdAt, e.updatedAt],
       );
     }
     for (const l of b.loanEntries) {
       sql.run(
-        'INSERT INTO loan_entries (id, person_id, dir, amount, currency, epoch_day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [l.id, l.personId, l.dir, l.amount, l.currency, l.epochDay, l.note, l.createdAt],
+        'INSERT INTO loan_entries (id, person_id, dir, amount, currency, account_id, epoch_day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [l.id, l.personId, l.dir, l.amount, l.currency, l.accountId, l.epochDay, l.note, l.createdAt],
       );
+    }
+    for (const t of b.transfers) {
+      sql.run(
+        'INSERT INTO transfers (id, from_account_id, to_account_id, amount, currency, epoch_day, note, fee_entry_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [t.id, t.fromAccountId, t.toAccountId, t.amount, t.currency, t.epochDay, t.note, t.feeEntryId, t.createdAt, t.updatedAt],
+      );
+    }
+    for (const a of b.adjustments) {
+      sql.run('INSERT INTO adjustments (id, account_id, amount, currency, epoch_day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+        a.id,
+        a.accountId,
+        a.amount,
+        a.currency,
+        a.epochDay,
+        a.note,
+        a.createdAt,
+      ]);
     }
   });
 }

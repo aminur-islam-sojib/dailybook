@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 type Item = { icon: IconName; label: string; href?: Href };
 
 const ITEMS: Item[] = [
+  { icon: 'cash-multiple', label: 'Accounts', href: '/accounts' },
   { icon: 'shape-outline', label: 'Categories', href: '/categories' },
   { icon: 'chart-box-outline', label: 'Statistics', href: '/stats' },
   { icon: 'account-cash-outline', label: 'Lend & Borrow', href: '/loans' },

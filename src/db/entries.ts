@@ -11,6 +11,8 @@ export type EntryInput = {
   currency: string;
   epochDay: number;
   note: string | null;
+  /** Where the money came from or went to. Left out: the account stays as it is (new entries: Cash). */
+  accountId?: number;
 };
 
 function clean(input: EntryInput): EntryInput {

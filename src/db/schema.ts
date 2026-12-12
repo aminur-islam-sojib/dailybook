@@ -3,7 +3,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
 
 /**
  * Mirrors the CoinPie v2 backup so imports are a straight copy, plus a
- * currency on every money row. Amounts are whole minor units (paisa for BDT).
+ * currency and an account on every money row. Amounts are whole minor units (paisa for BDT).
  * Dates are epoch days (see src/lib/date.ts). Timestamps are ms since epoch.
  */
 
@@ -29,6 +29,26 @@ export const categories = sqliteTable(
   ],
 );
 
+/** Where money sits: Cash, bKash, Bank… Account 1 (Cash) always exists. */
+export const accounts = sqliteTable(
+  'accounts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    kind: text('kind', { enum: ['CASH', 'MOBILE', 'BANK', 'OTHER'] }).notNull(),
+    icon: text('icon').notNull(),
+    /** "#RRGGBB" */
+    color: text('color').notNull(),
+    position: integer('position').notNull(),
+    archivedAt: integer('archived_at'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('accounts_active_name').on(t.name).where(sql`archived_at IS NULL`)],
+);
+
+/** The account every row gets when none is given (made by migration 0001). */
+export const CASH_ACCOUNT_ID = 1;
+
 export const entries = sqliteTable(
   'entries',
   {
@@ -38,6 +58,10 @@ export const entries = sqliteTable(
     categoryId: integer('category_id')
       .notNull()
       .references(() => categories.id),
+    accountId: integer('account_id')
+      .notNull()
+      .default(CASH_ACCOUNT_ID)
+      .references(() => accounts.id),
     epochDay: integer('epoch_day').notNull(),
     note: text('note'),
     createdAt: integer('created_at').notNull(),
@@ -46,6 +70,7 @@ export const entries = sqliteTable(
   (t) => [
     index('entries_day').on(t.currency, t.epochDay),
     index('entries_category_day').on(t.categoryId, t.epochDay),
+    index('entries_account_day').on(t.accountId, t.epochDay),
   ],
 );
 
@@ -67,6 +92,10 @@ export const loanEntries = sqliteTable(
     dir: text('dir', { enum: ['GAVE', 'GOT'] }).notNull(),
     amount: integer('amount').notNull(),
     currency: text('currency').notNull().default('BDT'),
+    accountId: integer('account_id')
+      .notNull()
+      .default(CASH_ACCOUNT_ID)
+      .references(() => accounts.id),
     epochDay: integer('epoch_day').notNull(),
     note: text('note'),
     createdAt: integer('created_at').notNull(),
@@ -74,7 +103,52 @@ export const loanEntries = sqliteTable(
   (t) => [
     index('loan_entries_person').on(t.personId),
     index('loan_entries_day').on(t.currency, t.epochDay),
+    index('loan_entries_account_day').on(t.accountId, t.epochDay),
   ],
+);
+
+/** Your own money moving between accounts (cash-in, cash-out, ATM). Not income or expense. */
+export const transfers = sqliteTable(
+  'transfers',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    fromAccountId: integer('from_account_id')
+      .notNull()
+      .references(() => accounts.id),
+    toAccountId: integer('to_account_id')
+      .notNull()
+      .references(() => accounts.id),
+    amount: integer('amount').notNull(),
+    currency: text('currency').notNull(),
+    epochDay: integer('epoch_day').notNull(),
+    note: text('note'),
+    /** The fee, saved as an expense entry from the source account. */
+    feeEntryId: integer('fee_entry_id').references(() => entries.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('transfers_day').on(t.currency, t.epochDay),
+    index('transfers_from').on(t.fromAccountId, t.epochDay),
+    index('transfers_to').on(t.toAccountId, t.epochDay),
+  ],
+);
+
+/** Starting balances and "Set balance" corrections. Signed; never income or expense. */
+export const adjustments = sqliteTable(
+  'adjustments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    accountId: integer('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    amount: integer('amount').notNull(),
+    currency: text('currency').notNull(),
+    epochDay: integer('epoch_day').notNull(),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('adjustments_day').on(t.currency, t.epochDay), index('adjustments_account').on(t.accountId, t.epochDay)],
 );
 
 export const meta = sqliteTable('meta', {
@@ -82,6 +156,10 @@ export const meta = sqliteTable('meta', {
   value: text('value').notNull(),
 });
 
+export type Account = typeof accounts.$inferSelect;
+export type AccountKind = Account['kind'];
+export type Transfer = typeof transfers.$inferSelect;
+export type Adjustment = typeof adjustments.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Entry = typeof entries.$inferSelect;
 export type Person = typeof people.$inferSelect;
