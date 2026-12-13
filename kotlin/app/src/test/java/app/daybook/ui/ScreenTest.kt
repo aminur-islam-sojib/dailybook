@@ -5,14 +5,22 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import app.daybook.DayBookApp
+import app.daybook.DayBookRoot
 import app.daybook.data.BackupFormat
 import app.daybook.data.BackupStore
+import app.daybook.data.Entries
+import app.daybook.data.EntryInput
+import app.daybook.lib.Dates
 import app.daybook.ui.theme.DayBookTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,8 +31,8 @@ import java.io.File
 
 /**
  * Draws screens off the phone (Robolectric), on the test phone's size
- * (360×760 dp). Checks they render; with -Pdaybook.shots=DIR (or the env var
- * DAYBOOK_SHOTS) it also saves PNGs to look at.
+ * (360×760 dp). Checks they render; with the env var DAYBOOK_SHOTS it also
+ * saves PNGs to look at.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,24 +56,56 @@ class ScreenTest {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun show(mode: String) {
+    private fun showPhaseOne(mode: String) {
         compose.setContent { DayBookTheme(mode, 1f) { PhaseOneScreen(app) } }
-        // Data is read off the main thread; wait until it's on screen.
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Categories").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun phaseOneLight() {
         withSample()
-        show("light")
+        showPhaseOne("light")
         compose.onNodeWithText("Where your money is").performScrollTo()
         compose.onNodeWithText("Restore a DayBook backup").assertExists()
         compose.onNodeWithText("bKash").assertExists()
         shot("phase1-light")
     }
 
-    @Test fun phaseOneDarkEmpty() {
-        show("dark")
-        compose.onNodeWithText("Food").assertExists()
-        shot("phase1-dark-empty")
+    @Test fun homeWelcomeEmptyDark() {
+        compose.setContent { DayBookTheme("dark", 1f) { DayBookRoot(app) } }
+        compose.onNodeWithText("Your money, day by day.").assertExists()
+        compose.onNodeWithText("New phone? Restore a DayBook backup").assertExists()
+        shot("home-welcome-dark")
+    }
+
+    @Test fun homeWithSampleLight() {
+        withSample()
+        Entries.add(
+            app.db,
+            EntryInput(categoryId = 1L, amount = 25_000L, currency = "BDT", epochDay = Dates.today(), note = "Coffee", accountId = 2L),
+        )
+        compose.setContent { DayBookTheme("light", 1f) { DayBookRoot(app) } }
+        compose.onAllNodesWithText("Income")[0].assertExists()
+        compose.onNodeWithText("Expense").assertExists()
+        compose.onAllNodesWithText("Balance")[0].assertExists()
+        compose.onAllNodesWithText("Food")[0].assertExists()
+        compose.onAllNodesWithText("Today")[0].performScrollTo()
+        compose.onNodeWithText("Recent").performScrollTo()
+        compose.onNodeWithText("bKash · Coffee").assertExists()
+        shot("home-sample-light")
+    }
+
+    @Test fun addExpenseFlowWithExpression() {
+        compose.setContent { DayBookTheme("light", 1f) { DayBookRoot(app) } }
+        compose.onNodeWithContentDescription("Add expense").performClick()
+        compose.onNodeWithContentDescription("Amount").performTextInput("120+40")
+        compose.onNodeWithText("= ৳160").assertExists()
+        compose.onNodeWithContentDescription("Note").performTextInput("Lunch")
+        compose.onNodeWithText("Save").performClick()
+
+        compose.waitUntil(5_000) { app.queries.entryCount() == 1L }
+        assertEquals(1L, app.queries.entryCount())
+        compose.onNodeWithText("Recent").performScrollTo()
+        compose.onNodeWithText("Lunch").assertExists()
+        shot("home-after-add")
     }
 }

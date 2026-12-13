@@ -76,7 +76,7 @@ private data class Snapshot(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PhaseOneScreen(app: DayBookApp) {
+fun PhaseOneScreen(app: DayBookApp, onBack: (() -> Unit)? = null) {
     val t = LocalTheme.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -136,11 +136,15 @@ fun PhaseOneScreen(app: DayBookApp) {
         verticalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton("arrow-left", "Back", onBack)
+                Spacer(Modifier.width(Space.xs))
+            }
             Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(48.dp))
             Spacer(Modifier.width(Space.md))
             Column {
                 AppText("DayBook K", variant = TypeVariant.Title)
-                AppText("Phase 1 · foundation check", variant = TypeVariant.Small, color = t.c.textMuted)
+                AppText("Backup restore & check", variant = TypeVariant.Small, color = t.c.textMuted)
             }
         }
 
