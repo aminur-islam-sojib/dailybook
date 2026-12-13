@@ -33,13 +33,15 @@ private data class MenuEntry(val icon: String, val label: String, val phase: Str
 @Composable
 fun MenuScreen(
     onBack: () -> Unit,
+    onOpenCategories: () -> Unit,
+    onOpenStats: () -> Unit,
     onOpenBackupCheck: () -> Unit,
 ) {
     val t = LocalTheme.current
     val items = listOf(
         MenuEntry("cash-multiple", "Accounts", phase = "Phase 5"),
-        MenuEntry("shape-outline", "Categories", phase = "Phase 3"),
-        MenuEntry("chart-box-outline", "Statistics", phase = "Phase 3"),
+        MenuEntry("shape-outline", "Categories", onClick = onOpenCategories),
+        MenuEntry("chart-box-outline", "Statistics", onClick = onOpenStats),
         MenuEntry("account-cash-outline", "Lend & Borrow", phase = "Phase 4"),
         MenuEntry("cog-outline", "Settings", phase = "Phase 6"),
         MenuEntry("cloud-upload-outline", "Back up & restore", onClick = onOpenBackupCheck),

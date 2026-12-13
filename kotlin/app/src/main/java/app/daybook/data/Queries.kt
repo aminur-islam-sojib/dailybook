@@ -72,6 +72,18 @@ data class LoanBalanceRow(
     val balance: Long,
 )
 
+data class TypeTotal(
+    val total: Long,
+    val count: Long,
+)
+
+data class CategoryEntryRow(
+    val id: Long,
+    val amount: Long,
+    val epochDay: Int,
+    val note: String?,
+)
+
 data class AccountBalance(
     val id: Long,
     val name: String,
@@ -341,6 +353,49 @@ class Queries(private val db: DayBookDb) {
         arrayOf(currency),
     ) {
         LoanBalanceRow(it.getLong(0), it.getString(1), it.getLong(2))
+    }
+
+    /** Total per day (days with nothing are left out), for the Statistics bars. */
+    fun dailyTotals(type: String, currency: String, range: DayRange, categoryId: Long? = null): Map<Int, Long> {
+        val catFilter = if (categoryId != null) " AND e.category_id = ?" else ""
+        val args: Array<Any?> = if (categoryId != null) {
+            arrayOf(currency, range.start, range.end, type, categoryId)
+        } else {
+            arrayOf(currency, range.start, range.end, type)
+        }
+        return db.query(
+            "SELECT e.epoch_day, coalesce(sum(e.amount), 0) FROM entries e " +
+                "JOIN categories c ON c.id = e.category_id " +
+                "WHERE e.currency = ? AND e.epoch_day BETWEEN ? AND ? AND c.type = ?$catFilter " +
+                "GROUP BY e.epoch_day",
+            args,
+        ) { it.getInt(0) to it.getLong(1) }.toMap()
+    }
+
+    /** One total and how many entries make it up. */
+    fun typeTotal(type: String, currency: String, range: DayRange, categoryId: Long? = null): TypeTotal {
+        val catFilter = if (categoryId != null) " AND e.category_id = ?" else ""
+        val args: Array<Any?> = if (categoryId != null) {
+            arrayOf(currency, range.start, range.end, type, categoryId)
+        } else {
+            arrayOf(currency, range.start, range.end, type)
+        }
+        return db.query(
+            "SELECT coalesce(sum(e.amount), 0), count(*) FROM entries e " +
+                "JOIN categories c ON c.id = e.category_id " +
+                "WHERE e.currency = ? AND e.epoch_day BETWEEN ? AND ? AND c.type = ?$catFilter",
+            args,
+        ) { TypeTotal(it.getLong(0), it.getLong(1)) }.firstOrNull() ?: TypeTotal(0, 0)
+    }
+
+    /** Every entry of a category in a period, newest first (for Category Detail). */
+    fun categoryEntries(categoryId: Long, currency: String, range: DayRange, limit: Int = 500): List<CategoryEntryRow> = db.query(
+        "SELECT id, amount, epoch_day, note FROM entries " +
+            "WHERE category_id = ? AND currency = ? AND epoch_day BETWEEN ? AND ? " +
+            "ORDER BY epoch_day DESC, created_at DESC LIMIT ?",
+        arrayOf(categoryId, currency, range.start, range.end, limit),
+    ) {
+        CategoryEntryRow(it.getLong(0), it.getLong(1), it.getInt(2), if (it.isNull(3)) null else it.getString(3))
     }
 
     fun entryCount(): Long = db.longQuery("SELECT count(*) FROM entries")

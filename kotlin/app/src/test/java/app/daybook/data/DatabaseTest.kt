@@ -153,5 +153,12 @@ class DatabaseTest {
         assertEquals(264L, q.dayStats("BDT", 20792).weekAverage)
 
         assertEquals(listOf("Sample Friend" to 100L), q.loanBalances("BDT").map { it.name to it.balance })
+
+        // Statistics queries match Home's summary
+        val byDay = q.dailyTotals(CategoryType.EXPENSE, "BDT", dec)
+        assertEquals(1850L, byDay.values.sum())
+        assertEquals(TypeTotal(1850L, 1L), q.typeTotal(CategoryType.EXPENSE, "BDT", dec))
+        assertEquals(90000L, q.typeTotal(CategoryType.INCOME, "BDT", dec).total)
+        assertEquals(listOf(1850L), q.categoryEntries(1L, "BDT", dec).map { it.amount })
     }
 }

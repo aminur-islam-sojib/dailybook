@@ -21,17 +21,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.daybook.lib.Dates
+import app.daybook.lib.Period
+import app.daybook.lib.PeriodKind
+import app.daybook.lib.Periods
+import app.daybook.ui.CategoriesScreen
+import app.daybook.ui.CategoryDetailScreen
+import app.daybook.ui.CategoryEditScreen
 import app.daybook.ui.EntrySheetOverlay
 import app.daybook.ui.EntrySheetRequest
 import app.daybook.ui.HomeScreen
 import app.daybook.ui.MenuScreen
 import app.daybook.ui.PhaseOneScreen
 import app.daybook.ui.SnackbarHost
+import app.daybook.ui.StatsScreen
 import app.daybook.ui.theme.DayBookTheme
 
 private sealed interface Route {
     data object Home : Route
     data object Menu : Route
+    data object Categories : Route
+    data class CategoryEdit(val categoryId: Long?, val initialType: String) : Route
+    data object Stats : Route
+    data class CategoryDetail(val categoryId: Long, val currency: String?, val period: Period) : Route
     data object BackupCheck : Route
 }
 
@@ -82,10 +94,40 @@ fun DayBookRoot(app: DayBookApp) {
                     sheetOpenKey++
                     sheetRequest = req
                 },
+                onOpenCategoryDetail = { id, cur, p -> push(Route.CategoryDetail(id, cur, p)) },
             )
             Route.Menu -> MenuScreen(
                 onBack = ::pop,
+                onOpenCategories = { push(Route.Categories) },
+                onOpenStats = { push(Route.Stats) },
                 onOpenBackupCheck = { push(Route.BackupCheck) },
+            )
+            Route.Categories -> CategoriesScreen(
+                app = app,
+                onBack = ::pop,
+                onOpenCategoryDetail = { id ->
+                    push(Route.CategoryDetail(id, null, Periods.periodAround(PeriodKind.MONTH, Dates.today())))
+                },
+                onOpenCategoryCreate = { type -> push(Route.CategoryEdit(null, type)) },
+            )
+            is Route.CategoryEdit -> CategoryEditScreen(
+                app = app,
+                categoryId = current.categoryId,
+                initialType = current.initialType,
+                onBack = ::pop,
+            )
+            Route.Stats -> StatsScreen(
+                app = app,
+                onBack = ::pop,
+                onOpenCategoryDetail = { id, cur, p -> push(Route.CategoryDetail(id, cur, p)) },
+            )
+            is Route.CategoryDetail -> CategoryDetailScreen(
+                app = app,
+                categoryId = current.categoryId,
+                initialCurrency = current.currency,
+                initialPeriod = current.period,
+                onBack = ::pop,
+                onEditCategory = { id -> push(Route.CategoryEdit(id, "EXPENSE")) },
             )
             Route.BackupCheck -> PhaseOneScreen(app = app, onBack = ::pop)
         }

@@ -68,6 +68,8 @@ import app.daybook.lib.Currencies
 import app.daybook.lib.Dates
 import app.daybook.lib.DayRange
 import app.daybook.lib.Money
+import app.daybook.lib.Period
+import app.daybook.lib.PeriodKind
 import app.daybook.ui.theme.LocalTheme
 import app.daybook.ui.theme.Radius
 import app.daybook.ui.theme.Space
@@ -93,6 +95,7 @@ fun HomeScreen(
     onOpenMenu: () -> Unit,
     onOpenBackupCheck: () -> Unit,
     onOpenSheet: (EntrySheetRequest) -> Unit,
+    onOpenCategoryDetail: (categoryId: Long, currency: String, period: Period) -> Unit,
 ) {
     val t = LocalTheme.current
     val settings by app.settings.values.collectAsStateWithLifecycle()
@@ -204,6 +207,9 @@ fun HomeScreen(
                         expenseCats = expenseCats,
                         incomeCats = incomeCats,
                         loanRows = loanRows,
+                        onPressCategory = { catId ->
+                            onOpenCategoryDetail(catId, currency, Period(PeriodKind.MONTH, range))
+                        },
                     )
 
                     if (todayStats != null) {
@@ -359,7 +365,7 @@ private fun PeriodSwitcher(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CurrencyChipsRow(currencies: List<String>, selected: String, onSelect: (String) -> Unit) {
+fun CurrencyChipsRow(currencies: List<String>, selected: String, onSelect: (String) -> Unit) {
     val t = LocalTheme.current
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -468,6 +474,7 @@ private fun BreakdownCard(
     expenseCats: List<CategoryTotal>,
     incomeCats: List<CategoryTotal>,
     loanRows: List<LoanBalanceRow>,
+    onPressCategory: (Long) -> Unit,
 ) {
     val t = LocalTheme.current
     var tab by remember { mutableStateOf(BreakdownTab.EXPENSE) }
@@ -487,23 +494,26 @@ private fun BreakdownCard(
                 currency = currency,
                 label = "Spent in $monthName",
                 emptyText = "No expenses in $monthName.",
+                onPressCategory = onPressCategory,
             )
             BreakdownTab.INCOME -> CategoryBreakdownPanel(
                 rows = incomeCats,
                 currency = currency,
                 label = "Income in $monthName",
                 emptyText = "No income in $monthName.",
+                onPressCategory = onPressCategory,
             )
         }
     }
 }
 
 @Composable
-private fun CategoryBreakdownPanel(
+fun CategoryBreakdownPanel(
     rows: List<CategoryTotal>,
     currency: String,
     label: String,
     emptyText: String,
+    onPressCategory: ((Long) -> Unit)? = null,
 ) {
     val t = LocalTheme.current
     val total = remember(rows) { rows.sumOf { it.total } }
@@ -522,7 +532,15 @@ private fun CategoryBreakdownPanel(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.fillMaxWidth().padding(vertical = Space.xs), contentAlignment = Alignment.Center) {
-            Donut(slices = slices, accessibilityLabel = spoken) {
+            Donut(
+                slices = slices,
+                accessibilityLabel = spoken,
+                onPressSlice = if (onPressCategory != null) {
+                    { key -> if (key != null) onPressCategory(key) }
+                } else {
+                    null
+                },
+            ) {
                 AppText(label, variant = TypeVariant.Small, color = t.c.textMuted, align = TextAlign.Center)
                 MoneyText(total, currency, variant = TypeVariant.AmountXL, fit = true, align = TextAlign.Center)
             }
@@ -531,17 +549,31 @@ private fun CategoryBreakdownPanel(
             AppText(emptyText, Modifier.fillMaxWidth(), color = t.c.textMuted, align = TextAlign.Center)
         } else {
             for (r in rows) {
+                val pct = Money.percentOf(r.total, total)
+                val rowMod = if (onPressCategory != null) {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(Radius.tile))
+                        .clickable(role = Role.Button) { onPressCategory(r.categoryId) }
+                        .semantics { contentDescription = "${r.name}, $pct percent, ${Money.format(r.total, currency)}" }
+                } else {
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = rowMod,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     CategoryIcon(r.icon, r.isEmoji, r.color, size = 44.dp)
                     Column(Modifier.weight(1f)) {
                         AppText(r.name, variant = TypeVariant.Label, maxLines = 1)
-                        AppText("${Money.percentOf(r.total, total)}%", variant = TypeVariant.Small, color = t.c.textMuted)
+                        AppText("$pct%", variant = TypeVariant.Small, color = t.c.textMuted)
                     }
                     MoneyText(r.total, currency, variant = TypeVariant.Label, bold = true)
+                    if (onPressCategory != null) {
+                        Icon("chevron-right", 20.dp, t.c.textFaint)
+                    }
                 }
             }
         }

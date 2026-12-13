@@ -16,6 +16,8 @@ import app.daybook.DayBookApp
 import app.daybook.DayBookRoot
 import app.daybook.data.BackupFormat
 import app.daybook.data.BackupStore
+import app.daybook.data.Categories
+import app.daybook.data.CategoryType
 import app.daybook.data.Entries
 import app.daybook.data.EntryInput
 import app.daybook.lib.Dates
@@ -107,5 +109,33 @@ class ScreenTest {
         compose.onNodeWithText("Recent").performScrollTo()
         compose.onNodeWithText("Lunch").assertExists()
         shot("home-after-add")
+    }
+
+    @Test fun categoriesCreateAndStatsNavigation() {
+        withSample()
+        Entries.add(
+            app.db,
+            EntryInput(categoryId = 1L, amount = 35_000L, currency = "BDT", epochDay = Dates.today(), note = "Dinner", accountId = 2L),
+        )
+        compose.setContent { DayBookTheme("light", 1f) { DayBookRoot(app) } }
+
+        // Open Menu -> Categories -> New category
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithText("Categories").performClick()
+        compose.onNodeWithText("New expense category").performClick()
+        compose.onNodeWithContentDescription("Category name").performTextInput("Snacks")
+        compose.onNodeWithText("Add category").performClick()
+
+        compose.waitUntil(5_000) {
+            Categories.list(app.db, CategoryType.EXPENSE).first.any { it.category.name == "Snacks" }
+        }
+
+        // Back to Menu -> Statistics -> Category Detail
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Statistics").performClick()
+        compose.onNodeWithText("By category").assertExists()
+        compose.onNodeWithText("Food").performScrollTo().performClick()
+        compose.onNodeWithText("Dinner").assertExists()
+        shot("category-detail")
     }
 }
