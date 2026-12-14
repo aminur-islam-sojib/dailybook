@@ -21,6 +21,8 @@ data class SettingsValues(
     val backupFolder: String? = null,
     /** "Not now" on Home's "Set up your accounts" card. */
     val accountsSetupDismissed: Boolean = false,
+    /** The Google account Drive backups go to (its email); null when signed out. */
+    val cloudAccount: String? = null,
 )
 
 class Settings(context: Context) {
@@ -34,6 +36,7 @@ class Settings(context: Context) {
         mainCurrency = prefs.getString("mainCurrency", null) ?: Currencies.DEFAULT,
         backupFolder = prefs.getString("backupFolder", null),
         accountsSetupDismissed = prefs.getBoolean("accountsSetupDismissed", false),
+        cloudAccount = prefs.getString("cloudAccount", null),
     )
 
     fun update(change: (SettingsValues) -> SettingsValues) {
@@ -44,6 +47,7 @@ class Settings(context: Context) {
             putString("mainCurrency", v.mainCurrency)
             putString("backupFolder", v.backupFolder)
             putBoolean("accountsSetupDismissed", v.accountsSetupDismissed)
+            putString("cloudAccount", v.cloudAccount)
         }
         _values.value = v
     }

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only for Google Drive backup, and only when the person taps it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".DayBookApp"
         android:allowBackup="false"

@@ -72,6 +72,7 @@ fun BackupScreen(onBack: () -> Unit, onHome: () -> Unit, onImport: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BackupCard()
+            CloudCard(onHome)
             RestoreCard(onHome, onImport)
             DeleteCard()
         }
@@ -249,21 +250,13 @@ private fun RestoreCard(onHome: () -> Unit, onImport: () -> Unit) {
                 onDone = { step = RestoreStep.Done(it) },
                 onError = { step = RestoreStep.Idle(it) },
             )
-            is RestoreStep.Done -> {
-                val t = LocalTheme.current
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon("check-circle", 28.dp, t.c.income)
-                    AppText("Restored ${s.entries} ${if (s.entries == 1) "entry" else "entries"}", Modifier.weight(1f), TypeVariant.Label, bold = true)
-                }
-                PillButton("Go to Home", "home-outline", onClick = onHome)
-                TextButton("Restore another file", onClick = { step = RestoreStep.Idle() })
-            }
+            is RestoreStep.Done -> RestoreDone(s.entries, onHome, onAgain = { step = RestoreStep.Idle() })
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.RestorePreview(
+internal fun androidx.compose.foundation.layout.ColumnScope.RestorePreview(
     backup: BackupFormat.Backup,
     fileName: String,
     onCancel: () -> Unit,
@@ -318,6 +311,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.RestorePreview(
     }
     PillButton("Replace my data with this backup", "backup-restore", onClick = ::run)
     TextButton("Cancel", onClick = onCancel)
+}
+
+@Composable
+internal fun androidx.compose.foundation.layout.ColumnScope.RestoreDone(entries: Int, onHome: () -> Unit, onAgain: () -> Unit) {
+    val t = LocalTheme.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon("check-circle", 28.dp, t.c.income)
+        AppText("Restored $entries ${if (entries == 1) "entry" else "entries"}", Modifier.weight(1f), TypeVariant.Label, bold = true)
+    }
+    PillButton("Go to Home", "home-outline", onClick = onHome)
+    TextButton("Restore another file", onClick = onAgain)
 }
 
 /* ------------------------------------------------------------ Delete */

@@ -3,7 +3,7 @@
 The React Native app (Expo) works, but its release APK is 35 MB (arm64 only).
 DayBook is being rewritten as a native Kotlin + Jetpack Compose app in
 `kotlin/`. It must look and behave exactly like the React Native app and read
-the same backups. Phase 1's release APK is **under 1 MB**; phase 2's is 1.3 MB, phase 4's 1.4 MB, phase 5's 1.4 MB, phase 6's 1.5 MB.
+the same backups. Phase 1's release APK is **under 1 MB**; phase 2's is 1.3 MB, phase 4's 1.4 MB, phase 5's 1.4 MB, phase 6's 1.5 MB; with Google Drive backup 1.74 MB.
 
 ## Decisions
 
@@ -205,3 +205,22 @@ file), commit, and push to `main`.
   `loans.test.ts` and `folderLabel`, all with made-up names; plus screen
   tests (settings, back up + delete + restore + Undo, CoinPie file on the
   restore card, CoinPie import). 192 tests.
+
+## Google Drive backup (after phase 6)
+
+- Back up & restore has a **Google Drive** card: sign in with Google, back
+  up (only when tapped), restore from a list of backups (with the same
+  preview and Undo), and sign out. Files go to Drive's hidden app folder, and
+  the newest 10 are kept.
+- `data/GoogleAuth.kt`: Google's Authorization API (play-services-auth
+  22.0.0), asking only for `drive.appdata` and email. `data/Cloud.kt`: the
+  Drive v3 REST calls over plain HTTPS, with no Drive client library.
+  `Cloud.auth` and `Cloud.store` are swapped for fakes in tests.
+- The INTERNET permission is used only for this. Settings now says "Nothing
+  leaves it unless you back up to Google Drive."
+- Release signing: `kotlin/keystore.properties` (never committed) points to
+  your key; without it, release builds use the debug key. Setup steps,
+  including Google Cloud, are in `docs/RELEASE-KEY-AND-DRIVE.md`.
+- APK: 1.5 MB → 1.74 MB. Tests: Drive file parsing, keeping the newest 10,
+  and a screen test (sign in, back up, renew an expired token, restore, sign
+  out). 195 tests.

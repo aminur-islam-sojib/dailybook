@@ -104,7 +104,7 @@ fun SettingsScreen(onBack: () -> Unit, onBackup: () -> Unit, onImport: () -> Uni
             }
             Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AppText("DayBook $version".trim(), variant = TypeVariant.Small, color = t.c.textMuted)
-                AppText("Your data stays on this phone. Nothing is sent anywhere.", variant = TypeVariant.Small, color = t.c.textFaint, align = TextAlign.Center)
+                AppText("Your data stays on this phone. Nothing leaves it unless you back up to Google Drive.", variant = TypeVariant.Small, color = t.c.textFaint, align = TextAlign.Center)
             }
         }
     }

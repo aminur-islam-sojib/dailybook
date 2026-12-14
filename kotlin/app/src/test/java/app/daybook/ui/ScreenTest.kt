@@ -21,6 +21,11 @@ import androidx.test.core.app.ApplicationProvider
 import app.daybook.DayBookApp
 import app.daybook.data.CategoryType
 import app.daybook.data.CoinPieSample
+import app.daybook.data.Cloud
+import app.daybook.data.FakeAuth
+import app.daybook.data.FakeStore
+import app.daybook.data.GoogleAuth
+import app.daybook.data.GoogleDrive
 import app.daybook.ui.settings.FileHooks
 import org.junit.After
 import app.daybook.data.AccountInput
@@ -445,6 +450,8 @@ class ScreenTest {
     @After fun noFakeFiles() {
         FileHooks.pickedFile = null
         FileHooks.saveBackup = null
+        Cloud.auth = GoogleAuth
+        Cloud.store = GoogleDrive
     }
 
     @Test fun settingsThemeTextSizeAndCurrency() {
@@ -544,5 +551,52 @@ class ScreenTest {
         compose.onNodeWithText("Go to Home").performClick()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Menu").assertExists()
+    }
+
+    @Test fun googleDriveSignInBackUpAndRestore() {
+        withSample()
+        val auth = FakeAuth()
+        val store = FakeStore()
+        Cloud.auth = auth
+        Cloud.store = store
+        show("light")
+        openMenuItem("Back up & restore")
+        compose.onNodeWithText("Sign in with Google").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Signed in as test.person@example.com").assertExists()
+        assertEquals("test.person@example.com", app.settings.values.value.cloudAccount)
+
+        compose.onNodeWithText("Back up to Google Drive").performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.files.size == 1 && compose.onAllNodesWithText("Back up to Google Drive").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, store.files.size)
+        assertTrue(store.files[0].second.startsWith("""{"app":"Daybook","format":2,"""))
+        compose.onNodeWithText("Backed up to Google Drive", substring = true).assertExists()
+        compose.onNodeWithText("7 entries · saved in Google Drive").assertExists()
+        compose.onNodeWithText("Signed in as test.person@example.com").performScrollTo()
+        shot("cloud-signed-in")
+
+        // An expired token is renewed once without bothering the person.
+        store.expired += "token${auth.tokens + 1}"
+        app.entries.delete(app.db.longQuery("SELECT max(id) FROM entries"))
+        assertEquals(6L, app.queries.entryCount())
+        compose.onNodeWithText("Restore from Google Drive").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Pick a backup to restore").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Pick a backup to restore").assertExists()
+        compose.onAllNodesWithText("7 entries", substring = true).onLast().performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Replace my data with this backup").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Replace my data with this backup").performScrollTo()
+        shot("cloud-restore-preview")
+        compose.onNodeWithText("Replace my data with this backup").performClick()
+        compose.waitForIdle()
+        assertEquals(7L, app.queries.entryCount())
+        compose.onNodeWithText("Restored 7 entries").assertExists()
+
+        compose.onNodeWithText("Restore another file").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(null, app.settings.values.value.cloudAccount)
+        assertTrue(auth.signedOut)
+        compose.onNodeWithText("Sign in with Google").assertExists()
     }
 }
