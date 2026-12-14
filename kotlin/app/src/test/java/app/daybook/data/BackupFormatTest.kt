@@ -157,4 +157,12 @@ class BackupFormatTest {
         assertTrue(out.contains("\"textScale\":1}"))
         if (out.contains("1.0")) fail(out)
     }
+
+    @Test fun labelsAndroidFolders() {
+        assertEquals("Download/Daybook", BackupFormat.folderLabel("content://com.android.externalstorage.documents/tree/primary%3ADownload%2FDaybook"))
+        assertEquals("Phone storage", BackupFormat.folderLabel("content://com.android.externalstorage.documents/tree/primary%3A"))
+        assertEquals("Backups", BackupFormat.folderLabel("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3ABackups"))
+        assertEquals("the folder you picked", BackupFormat.folderLabel("file:///x"))
+        assertEquals("Download", BackupFormat.folderLabel("content://com.android.externalstorage.documents/tree/primary%3ADownload/document/primary%3ADownload%2Fa.json"))
+    }
 }

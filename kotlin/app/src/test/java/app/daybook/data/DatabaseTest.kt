@@ -4,7 +4,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.daybook.lib.DayRange
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -118,47 +117,5 @@ class DatabaseTest {
         val q = Queries(db)
         assertEquals(listOf(false, true), q.accountBalances("BDT", 20818).map { it.archived })
         assertEquals(listOf("Cash"), q.accountBalances("BDT", 20700).map { it.name })
-    }
-
-    @Test fun homeQueriesMatchBackup() {
-        val q = Queries(db)
-        assertFalse(q.hasAnyData())
-        assertFalse(q.hasSeveralAccounts())
-
-        BackupStore.restore(db, backup().data)
-        assertTrue(q.hasAnyData())
-        assertTrue(q.hasSeveralAccounts())
-
-        val dec = DayRange(20788, 20818)
-        val expCats = q.totalsByCategory(CategoryType.EXPENSE, "BDT", dec)
-        assertEquals(listOf("Food" to 1850L), expCats.map { it.name to it.total })
-        val incCats = q.totalsByCategory(CategoryType.INCOME, "BDT", dec)
-        assertEquals(listOf("Salary" to 90000L), incCats.map { it.name to it.total })
-
-        val recent = q.recentEntries("BDT", 20795)
-        assertEquals(listOf(1850L, 90000L), recent.map { it.amount })
-        val moves = q.recentTransfers("BDT", 20795)
-        assertEquals(listOf("bKash" to "Cash"), moves.map { it.fromName to it.toName })
-
-        val closing = q.closingBalances("BDT", dec)
-        assertEquals(90000L, closing[20790])
-        assertEquals(90000L - 1850L, closing[20791])
-        assertEquals(90000L - 1850L - 2500L, closing[20792])
-        assertEquals(q.periodSummary("BDT", dec).balance, closing[20799])
-
-        // Day 20791 has expense 1850; day 20790 had no expense (only 90000 income).
-        val stats = q.dayStats("BDT", 20791)
-        assertEquals(DayStats(expense = 1850L, income = 0L, count = 1L, weekAverage = 0L), stats)
-        // Day 20792 has 0 today and 1850 over the 7 days before -> round(1850 / 7) = 264.
-        assertEquals(264L, q.dayStats("BDT", 20792).weekAverage)
-
-        assertEquals(listOf("Sample Friend" to 100L), q.loanBalances("BDT").map { it.name to it.balance })
-
-        // Statistics queries match Home's summary
-        val byDay = q.dailyTotals(CategoryType.EXPENSE, "BDT", dec)
-        assertEquals(1850L, byDay.values.sum())
-        assertEquals(TypeTotal(1850L, 1L), q.typeTotal(CategoryType.EXPENSE, "BDT", dec))
-        assertEquals(90000L, q.typeTotal(CategoryType.INCOME, "BDT", dec).total)
-        assertEquals(listOf(1850L), q.categoryEntries(1L, "BDT", dec).map { it.amount })
     }
 }

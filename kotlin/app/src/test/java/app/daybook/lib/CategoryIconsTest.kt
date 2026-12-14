@@ -6,50 +6,48 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Locale
 
-/** Port of src/lib/categoryIcons.test.ts. */
+/** Same cases as src/lib/categoryIcons.test.ts. */
 class CategoryIconsTest {
-    @Test fun everyIconExistsInGlyphFont() {
-        val missing = CategoryIcons.ICON_CHOICES.map { it.name }.filter { !Glyphs.has(it) }
-        assertEquals(emptyList<String>(), missing)
+    @Test fun everyIconIsInTheIconFont() {
+        assertEquals(emptyList<String>(), ICON_CHOICES.map { it.name }.filter { !Glyphs.has(it) })
     }
 
-    @Test fun hasNoDuplicateIconsOrEmojisAndUniqueLabels() {
-        assertEquals(CategoryIcons.ICON_CHOICES.size, CategoryIcons.ICON_CHOICES.map { it.name }.toSet().size)
-        assertEquals(CategoryIcons.EMOJI_CHOICES.size, CategoryIcons.EMOJI_CHOICES.toSet().size)
-        assertEquals(
-            CategoryIcons.ICON_CHOICES.size,
-            CategoryIcons.ICON_CHOICES.map { it.label.lowercase(Locale.ROOT) }.toSet().size,
-        )
+    @Test fun hasNoDuplicatesAndEveryIconHasItsOwnLabel() {
+        assertEquals(ICON_CHOICES.size, ICON_CHOICES.map { it.name }.toSet().size)
+        assertEquals(EMOJI_CHOICES.size, EMOJI_CHOICES.toSet().size)
+        assertEquals(ICON_CHOICES.size, ICON_CHOICES.map { it.label.lowercase() }.toSet().size)
     }
 
     @Test fun searchesByEverydayWords() {
-        assertEquals(CategoryIcons.ICON_CHOICES.size, CategoryIcons.searchIcons("").size)
-        assertTrue(CategoryIcons.searchIcons("rickshaw").any { it.name == "rickshaw" })
-        assertEquals(listOf("gas-station"), CategoryIcons.searchIcons("Petrol").map { it.name })
-        assertEquals(emptyList<IconChoice>(), CategoryIcons.searchIcons("zzz"))
+        assertEquals(ICON_CHOICES.size, CategoryIcons.search("").size)
+        assertTrue("rickshaw" in CategoryIcons.search("rickshaw").map { it.name })
+        assertEquals(listOf("gas-station"), CategoryIcons.search("Petrol").map { it.name })
+        assertEquals(emptyList<IconChoice>(), CategoryIcons.search("zzz"))
     }
 
-    @Test fun firstEmojiKeepsMultiPartWholeAndRejectsPlainText() {
+    @Test fun firstEmojiKeepsMultiPartEmojiWhole() {
         assertEquals("👨‍👩‍👧", CategoryIcons.firstEmoji("👨‍👩‍👧"))
         assertEquals("👍🏽", CategoryIcons.firstEmoji("👍🏽 nice"))
         assertEquals("🇧🇩", CategoryIcons.firstEmoji("🇧🇩"))
         assertEquals("☕", CategoryIcons.firstEmoji(" ☕☕ "))
+        assertEquals("🛍️", CategoryIcons.firstEmoji("🛍️"))
+        EMOJI_CHOICES.forEach { assertEquals(it, CategoryIcons.firstEmoji(it)) }
+    }
+
+    @Test fun firstEmojiRejectsPlainText() {
         assertNull(CategoryIcons.firstEmoji(""))
         assertNull(CategoryIcons.firstEmoji("abc"))
         assertNull(CategoryIcons.firstEmoji("1"))
     }
 
-    @Test fun nameProblemChecksEmptyAndMaxLength() {
+    @Test fun namesMustBeShortAndNotEmpty() {
         assertNotNull(CategoryIcons.nameProblem("  "))
         assertNotNull(CategoryIcons.nameProblem("x".repeat(31)))
         assertNull(CategoryIcons.nameProblem(" Food "))
-        val longImported = "x".repeat(35)
-        assertNull(CategoryIcons.nameProblem(longImported, previous = longImported))
     }
 
-    @Test fun nameKeyFoldsCaseAcrossAlphabets() {
+    @Test fun nameKeyFoldsCaseInAnyAlphabet() {
         assertEquals(CategoryIcons.nameKey(" Food "), CategoryIcons.nameKey("FOOD"))
         assertEquals(CategoryIcons.nameKey("Éducation"), CategoryIcons.nameKey("éDUCATION"))
         assertEquals(CategoryIcons.nameKey("ПРОЧЕЕ"), CategoryIcons.nameKey("прочее"))

@@ -1,6 +1,5 @@
 package app.daybook.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,14 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,28 +24,19 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.daybook.R
-import app.daybook.lib.Currencies
-import app.daybook.lib.Money
 import app.daybook.ui.theme.LocalTheme
 import app.daybook.ui.theme.Radius
 import app.daybook.ui.theme.Space
@@ -62,13 +52,18 @@ fun AppText(
     color: Color? = null,
     maxLines: Int = Int.MAX_VALUE,
     align: TextAlign? = null,
+    bold: Boolean = false,
 ) {
     val t = LocalTheme.current
     val base = t.type(variant)
     BasicText(
         text = text,
         modifier = modifier,
-        style = base.copy(color = color ?: base.color, textAlign = align ?: TextAlign.Unspecified),
+        style = base.copy(
+            color = color ?: base.color,
+            textAlign = align ?: TextAlign.Unspecified,
+            fontWeight = if (bold) FontWeight.Bold else base.fontWeight,
+        ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -190,172 +185,42 @@ fun KeyValueRow(label: String, value: String, valueColor: Color? = null, strong:
     }
 }
 
-private val CURRENCY_GLYPHS = mapOf(
-    "BDT" to "currency-bdt",
-    "USD" to "currency-usd",
-    "EUR" to "currency-eur",
-    "GBP" to "currency-gbp",
-    "INR" to "currency-inr",
-    "JPY" to "currency-jpy",
-    "KRW" to "currency-krw",
-    "CNY" to "currency-cny",
-    "THB" to "currency-thb",
-)
-
-fun currencyGlyph(currency: String): String? = CURRENCY_GLYPHS[currency]
-
-/** Currency sign alone (icon-font glyph when available, else text symbol). */
+/** Round icon button (header menu, month arrows). 48 dp touch target. */
 @Composable
-fun CurrencySign(currency: String, fontSizeSp: Float, color: Color) {
-    val glyph = currencyGlyph(currency)
-    if (glyph == null) {
-        BasicText(
-            text = Currencies.get(currency).symbol,
-            style = TextStyle(fontSize = fontSizeSp.sp, color = color, fontWeight = FontWeight.Bold),
-        )
-    } else {
-        val size = Math.round(fontSizeSp * 0.92f).sp
-        BasicText(
-            text = Glyphs.char(glyph),
-            modifier = Modifier.clearAndSetSemantics {},
-            style = TextStyle(fontFamily = IconFont, fontSize = size, lineHeight = size, color = color),
-        )
-    }
-}
-
-fun moneyAnnotatedString(
-    minor: Long,
-    currency: String,
-    sign: Money.Sign = Money.Sign.AUTO,
-    fontSizeSp: Float,
-): AnnotatedString {
-    val parts = Money.parts(minor, currency, sign)
-    val glyph = currencyGlyph(currency)
-    return buildAnnotatedString {
-        append(parts.sign)
-        if (glyph != null) {
-            withStyle(
-                SpanStyle(
-                    fontFamily = IconFont,
-                    fontSize = Math.round(fontSizeSp * 0.92f).sp,
-                    fontWeight = FontWeight.Normal,
-                ),
-            ) {
-                append(Glyphs.char(glyph))
-            }
-        } else {
-            append(parts.symbol)
-        }
-        append(parts.number)
-    }
-}
-
-/** Formatted amount with consistent icon-font currency glyph and tabular numerals. */
-@Composable
-fun MoneyText(
-    minor: Long,
-    currency: String,
-    modifier: Modifier = Modifier,
-    variant: TypeVariant = TypeVariant.Body,
-    color: Color? = null,
-    sign: Money.Sign = Money.Sign.AUTO,
-    fit: Boolean = false,
-    bold: Boolean = false,
-    align: TextAlign? = null,
-) {
+fun IconButton(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp, enabled: Boolean = true) {
     val t = LocalTheme.current
-    val base = t.type(variant)
-    val fontSizeSp = base.fontSize.value
-    val annotated = remember(minor, currency, sign, fontSizeSp) {
-        moneyAnnotatedString(minor, currency, sign, fontSizeSp)
-    }
-    val spoken = remember(minor, currency, sign) { Money.format(minor, currency, sign) }
-    BasicText(
-        text = annotated,
-        modifier = modifier.semantics { contentDescription = spoken },
-        style = base.copy(
-            color = color ?: base.color,
-            fontWeight = if (bold) FontWeight.Bold else base.fontWeight,
-            textAlign = align ?: TextAlign.Unspecified,
-        ),
-        maxLines = if (fit) 1 else Int.MAX_VALUE,
-        softWrap = !fit,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/** 48 dp touch-target icon button. */
-@Composable
-fun IconButton(
-    icon: String,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color? = null,
-    size: Dp = 24.dp,
-    enabled: Boolean = true,
-) {
     Box(
         modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .alpha(if (enabled) 1f else 0.35f)
+            .size(size)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(t.c.surface)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, size, tint)
+        Icon(icon, 22.dp, t.c.text)
     }
 }
 
-/** DayBook rounded wallet mark from res/drawable/logo.xml. */
+/** A small coloured dot before a label (Income • Expense • Balance). */
 @Composable
-fun Logo(size: Dp = 72.dp, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.logo),
-        contentDescription = "DayBook logo",
-        modifier = modifier.size(size),
-    )
-}
-
-data class TabItem<K>(val key: K, val label: String)
-
-/** Horizontal tab strip with a primary underline indicator. */
-@Composable
-fun <K> Tabs(tabs: List<TabItem<K>>, value: K, onChange: (K) -> Unit, modifier: Modifier = Modifier) {
+fun DotLabel(label: String, dot: Color) {
     val t = LocalTheme.current
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
-            for (tab in tabs) {
-                val active = tab.key == value
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Tab) { onChange(tab.key) }
-                        .semantics { selected = active }
-                        .padding(top = Space.md),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    BasicText(
-                        text = tab.label,
-                        style = t.type(TypeVariant.Label).copy(
-                            color = if (active) t.c.text else t.c.textMuted,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        ),
-                        maxLines = 1,
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (active) t.c.primary else Color.Transparent),
-                    )
-                }
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(t.c.border))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot))
+        Box(Modifier.size(6.dp))
+        AppText(label, variant = TypeVariant.Small, color = t.c.textMuted)
     }
+}
+
+/**
+ * Reads data on the main thread, like the React Native app (its queries are
+ * small and synchronous), and again whenever the database changes or a key does.
+ */
+@Composable
+fun <T> rememberQuery(vararg keys: Any?, load: () -> T): T {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as app.daybook.DayBookApp
+    val changes by app.db.changes.collectAsState()
+    return remember(changes, *keys) { load() }
 }

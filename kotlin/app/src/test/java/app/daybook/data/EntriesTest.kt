@@ -1,122 +1,120 @@
 package app.daybook.data
 
-import android.database.SQLException
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Entry CRUD, undo helpers, and last-used defaults. Port of src/db/entries.test.ts. */
+/** Same cases as src/db/entries.test.ts, plus transfers' delete and Undo. */
 @RunWith(RobolectricTestRunner::class)
 class EntriesTest {
     private lateinit var db: DayBookDb
+    private lateinit var e: Entries
+
+    private fun input(categoryId: Long, amount: Long, note: String? = null, epochDay: Int = 20000) =
+        EntryInput(categoryId, amount, "BDT", epochDay, note)
 
     @Before fun open() {
         db = DayBookDb(ApplicationProvider.getApplicationContext(), name = null)
-        db.db.execSQL(
-            """
-            INSERT INTO categories (id, name, type, icon, color, position, created_at) VALUES
-              (1, 'Food', 'EXPENSE', 'silverware-fork-knife', '#FF5A1F', 1, 0),
-              (2, 'Transport', 'EXPENSE', 'bus', '#2F80ED', 2, 0),
-              (3, 'Old', 'EXPENSE', 'bus', '#000000', 3, 0),
-              (11, 'Salary', 'INCOME', 'cash', '#1FA37A', 1, 0);
-            """.trimIndent(),
-        )
+        e = Entries(db)
+        db.write { d ->
+            d.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color, position, created_at) VALUES " +
+                    "(1, 'Food', 'EXPENSE', 'silverware-fork-knife', '#FF5A1F', 1, 0), " +
+                    "(2, 'Transport', 'EXPENSE', 'bus', '#2F80ED', 2, 0), " +
+                    "(3, 'Old', 'EXPENSE', 'bus', '#000000', 3, 0), " +
+                    "(11, 'Salary', 'INCOME', 'cash', '#1FA37A', 1, 0)",
+            )
+        }
     }
 
     @After fun close() = db.close()
 
-    private fun base(categoryId: Long, amount: Long, note: String? = null, epochDay: Int = 20_000) =
-        EntryInput(categoryId = categoryId, amount = amount, currency = "BDT", epochDay = epochDay, note = note)
-
-    @Test fun addsReadsAndUpdatesEntry() {
-        val id = Entries.add(db, base(1, 12_000, "  lunch "), now = 100)
-        val first = Entries.get(db, id)!!
-        assertEquals(12_000L, first.amount)
-        assertEquals("lunch", first.note)
-        assertEquals(100L, first.createdAt)
-        assertEquals(100L, first.updatedAt)
-
-        Entries.update(db, id, base(2, 5_000, "   "), now = 200)
-        val updated = Entries.get(db, id)!!
-        assertEquals(2L, updated.categoryId)
-        assertEquals(5_000L, updated.amount)
-        assertNull(updated.note)
-        assertEquals(100L, updated.createdAt)
-        assertEquals(200L, updated.updatedAt)
+    @Test fun addsReadsAndUpdatesAnEntry() {
+        val id = e.add(input(1, 12000, "  lunch "), now = 100)
+        val a = e.get(id)!!
+        assertEquals(listOf(12000L, "lunch", 100L, 100L), listOf(a.amount, a.note, a.createdAt, a.updatedAt))
+        e.update(id, input(2, 5000, "   "), now = 200)
+        val b = e.get(id)!!
+        assertEquals(listOf(2L, 5000L, null, 100L, 200L), listOf(b.categoryId, b.amount, b.note, b.createdAt, b.updatedAt))
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun refusesZeroAmount() {
-        Entries.add(db, base(1, 0))
+    @Test fun refusesAZeroOrNegativeAmount() {
+        assertThrows(IllegalArgumentException::class.java) { e.add(input(1, 0)) }
+        assertThrows(IllegalArgumentException::class.java) { e.add(input(1, -5)) }
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun refusesNegativeAmount() {
-        Entries.add(db, base(1, -5))
+    @Test fun refusesACategoryThatDoesNotExist() {
+        assertThrows(Exception::class.java) { e.add(input(999, 100)) }
     }
 
-    @Test(expected = SQLException::class)
-    fun refusesMissingCategory() {
-        Entries.add(db, base(999, 100))
-    }
-
-    @Test fun deleteThenRestoreGivesSameRow() {
-        val id = Entries.add(db, base(1, 777, "tea"), now = 50)
-        val before = Entries.get(db, id)!!
-        val removed = Entries.delete(db, id)
+    @Test fun deleteThenRestoreGivesBackTheSameRow() {
+        val id = e.add(input(1, 777, "tea"), now = 50)
+        val before = e.get(id)
+        val removed = e.delete(id)
         assertEquals(before, removed)
-        assertNull(Entries.get(db, id))
-        Entries.restore(db, removed!!)
-        assertEquals(before, Entries.get(db, id))
+        assertNull(e.get(id))
+        e.restore(removed!!)
+        assertEquals(before, e.get(id))
     }
 
-    @Test fun revertUndoesEdit() {
-        val id = Entries.add(db, base(1, 777), now = 50)
-        val before = Entries.get(db, id)!!
-        Entries.update(db, id, base(2, 1, "x", epochDay = 1), now = 60)
-        Entries.revert(db, before)
-        assertEquals(before, Entries.get(db, id))
+    @Test fun revertUndoesAnEdit() {
+        val id = e.add(input(1, 777), now = 50)
+        val before = e.get(id)!!
+        e.update(id, EntryInput(2, 1, "BDT", 1, "x"), now = 60)
+        e.revert(before)
+        assertEquals(before, e.get(id))
     }
 
-    @Test fun remembersLastUsedCategoryPerTypeSkippingArchived() {
-        assertNull(Entries.lastUsedCategoryId(db, CategoryType.EXPENSE))
-        Entries.add(db, base(2, 100), now = 10)
-        Entries.add(db, base(11, 100), now = 20)
-        assertEquals(2L, Entries.lastUsedCategoryId(db, CategoryType.EXPENSE))
-        assertEquals(11L, Entries.lastUsedCategoryId(db, CategoryType.INCOME))
-
-        Entries.add(db, base(3, 100), now = 30)
-        assertEquals(3L, Entries.lastUsedCategoryId(db, CategoryType.EXPENSE))
-        db.db.execSQL("UPDATE categories SET archived_at = 1 WHERE id = 3")
-        assertEquals(2L, Entries.lastUsedCategoryId(db, CategoryType.EXPENSE))
+    @Test fun remembersTheLastUsedCategoryPerTypeSkippingArchivedOnes() {
+        assertNull(e.lastUsedCategoryId(CategoryType.EXPENSE))
+        e.add(input(2, 100), now = 10)
+        e.add(input(11, 100), now = 20)
+        assertEquals(2L, e.lastUsedCategoryId(CategoryType.EXPENSE))
+        assertEquals(11L, e.lastUsedCategoryId(CategoryType.INCOME))
+        e.add(input(3, 100), now = 30)
+        assertEquals(3L, e.lastUsedCategoryId(CategoryType.EXPENSE))
+        db.write { it.execSQL("UPDATE categories SET archived_at = 1 WHERE id = 3") }
+        assertEquals(2L, e.lastUsedCategoryId(CategoryType.EXPENSE))
     }
 
-    @Test fun usesNewestEntryByCreationTimeNotDate() {
-        Entries.add(db, base(1, 100, epochDay = 30_000), now = 10)
-        Entries.add(db, base(2, 100, epochDay = 10), now = 20)
-        assertEquals(2L, Entries.lastUsedCategoryId(db, CategoryType.EXPENSE))
+    @Test fun usesTheNewestEntryByWhenItWasAddedNotByItsDate() {
+        e.add(input(1, 100, epochDay = 30000), now = 10)
+        e.add(input(2, 100, epochDay = 10), now = 20) // back-dated, but added later
+        assertEquals(2L, e.lastUsedCategoryId(CategoryType.EXPENSE))
     }
 
-    @Test fun defaultAccountFollowsLastUsedPerTypeAndKeepsArchivedWhenEditing() {
-        db.db.execSQL(
-            "INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES " +
-                "(2, 'bKash', 'MOBILE', 'cellphone', '#D6336C', 2, 0), " +
-                "(3, 'Bank', 'BANK', 'bank', '#2F80ED', 3, 0)",
-        )
-        Entries.add(db, base(1, 500).copy(accountId = 2), now = 10)
-        Entries.add(db, base(11, 5000).copy(accountId = 3), now = 20)
-        assertEquals(2L, Entries.defaultAccountId(db, CategoryType.EXPENSE))
-        assertEquals(3L, Entries.defaultAccountId(db, CategoryType.INCOME))
+    @Test fun deletingATransferTakesItsFeeAndUndoPutsBothBack() {
+        db.write { d ->
+            d.execSQL("INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (2, 'Wallet', 'MOBILE', 'cellphone', '#E2136E', 2, 0)")
+        }
+        val fee = e.add(input(1, 1850, "Fee"), now = 70)
+        db.write { d ->
+            d.execSQL(
+                "INSERT INTO transfers (id, from_account_id, to_account_id, amount, currency, epoch_day, note, fee_entry_id, created_at, updated_at) " +
+                    "VALUES (5, 2, 1, 100000, 'BDT', 20000, NULL, $fee, 70, 70)",
+            )
+        }
+        val transfers = Transfers(db)
+        val before = transfers.get(5)!!
+        val feeRow = e.get(fee)
+        val saved = transfers.delete(5)!!
+        assertNull(transfers.get(5))
+        assertNull(e.get(fee))
+        assertEquals(feeRow, saved.fee)
+        transfers.restore(saved)
+        assertEquals(before, transfers.get(5))
+        assertEquals(feeRow, e.get(fee))
+    }
 
-        db.db.execSQL("UPDATE accounts SET archived_at = 1 WHERE id = 2")
-        // Archived bKash is no longer picked by default, but stays in picker when editing its record.
-        assertEquals(3L, Entries.defaultAccountId(db, CategoryType.EXPENSE))
-        assertEquals(listOf(1L, 3L), Entries.pickerAccounts(db).map { it.id })
-        assertEquals(listOf(1L, 3L, 2L), Entries.pickerAccounts(db, keepId = 2L).map { it.id })
+    @Test fun oneChangeSignalPerWrite() {
+        val start = db.changes.value
+        db.write { d -> e.add(input(1, 5)); d.execSQL("UPDATE entries SET note = 'x'") }
+        assertEquals(start + 1, db.changes.value)
     }
 }

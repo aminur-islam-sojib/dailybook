@@ -567,7 +567,7 @@ private fun TypeSwitch(value: String, onChange: (String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccountChipsRow(
+fun AccountChipsRow(
     accounts: List<Account>,
     selectedId: Long,
     onSelect: (Long) -> Unit,

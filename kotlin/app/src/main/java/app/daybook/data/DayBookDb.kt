@@ -65,6 +65,7 @@ class DayBookDb(context: Context, name: String? = NAME) :
     /** Runs block in one transaction; all or nothing. Tells listeners afterwards. */
     fun <T> write(block: (SQLiteDatabase) -> T): T {
         val d = db
+        val outermost = !d.inTransaction()
         d.beginTransaction()
         val result: T
         try {
@@ -73,7 +74,7 @@ class DayBookDb(context: Context, name: String? = NAME) :
         } finally {
             d.endTransaction()
         }
-        _changes.value = _changes.value + 1
+        if (outermost) _changes.value = _changes.value + 1
         return result
     }
 

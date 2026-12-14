@@ -135,3 +135,15 @@ fun parseHex(hex: String): Color = try {
 } catch (_: IllegalArgumentException) {
     Color(0xFF6E655C)
 }
+
+/** Relative luminance (WCAG) of "#RRGGBB", from 0 (black) to 1 (white). */
+fun luminance(hex: String): Double {
+    fun channel(i: Int): Double {
+        val v = (hex.substring(i, i + 2).toIntOrNull(16) ?: 0) / 255.0
+        return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}
+
+/** White on a colour, unless it is so light that white nearly disappears; then near-black. */
+fun readableOn(hex: String): Color = if (1.05 / (luminance(hex) + 0.05) >= 2.5) Color.White else Color(0xFF141210)

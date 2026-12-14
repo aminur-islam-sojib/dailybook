@@ -10,13 +10,12 @@ android {
     }
 
     defaultConfig {
-        // While the Kotlin app is being built it installs next to the
-        // React Native one ("app.daybook"). Phase 6 switches it over.
-        applicationId = "app.daybook.kt"
+        // The same id as the React Native app, which this one replaces.
+        applicationId = "app.daybook"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0-k1"
+        versionName = "0.1.0"
     }
 
     buildTypes {

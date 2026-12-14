@@ -6,5 +6,9 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- The date picker dialog, with the app's orange. -->
+    <style name="DatePickerTheme" parent="android:Theme.Material.Light.Dialog">
+        <item name="android:colorAccent">#FF5A1F</item>
+    </style>
     <color name="bg">#F6F1EA</color>
 </resources>

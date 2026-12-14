@@ -3,6 +3,14 @@ package app.daybook.data
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** The last backup saved: when, the file's name, the folder's label and how many entries it held. */
+data class LastBackup(val at: Long, val fileName: String, val folder: String, val entries: Int)
 
 /** Backup and restore against the database. Port of src/db/backup.ts. */
 object BackupStore {
@@ -109,6 +117,24 @@ object BackupStore {
                     put("epoch_day", a.epochDay); put("note", a.note); put("created_at", a.createdAt)
                 })
             }
+        }
+    }
+
+    fun recordBackup(db: DayBookDb, info: LastBackup) {
+        val json = buildJsonObject {
+            put("at", info.at); put("fileName", info.fileName); put("folder", info.folder); put("entries", info.entries)
+        }
+        db.write { it.execSQL("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_backup', ?)", arrayOf(json.toString())) }
+    }
+
+    fun readLastBackup(db: DayBookDb): LastBackup? {
+        val raw = db.query("SELECT value FROM meta WHERE key = 'last_backup'") { it.getString(0) }.firstOrNull() ?: return null
+        return try {
+            val o = Json.parseToJsonElement(raw) as JsonObject
+            fun p(k: String) = o[k] as JsonPrimitive
+            LastBackup(p("at").content.toDouble().toLong(), p("fileName").content, p("folder").content, p("entries").content.toDouble().toInt())
+        } catch (_: Exception) {
+            null
         }
     }
 }

@@ -90,6 +90,22 @@ object BackupFormat {
         return "daybook-backup-${at.year}-${p(at.monthValue)}-${p(at.dayOfMonth)}-${p(at.hour)}${p(at.minute)}.json"
     }
 
+    /** A folder the person picked (a content:// tree uri), as they'd name it: "Download", "Documents/Money". */
+    fun folderLabel(uri: String): String {
+        val tree = uri.split("/tree/").getOrNull(1) ?: return "the folder you picked"
+        val raw = tree.split("/document/")[0]
+        val path = try {
+            java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8")
+        } catch (_: Exception) {
+            return "the folder you picked"
+        }
+        val colon = path.indexOf(':')
+        val volume = if (colon >= 0) path.substring(0, colon) else ""
+        val rest = if (colon >= 0) path.substring(colon + 1) else path
+        if (rest.isNotEmpty()) return rest
+        return if (volume == "primary" || volume == "") "Phone storage" else volume
+    }
+
     // ---- Writing ----
 
     fun serialize(b: Backup): String = toJson(b).toString()
@@ -281,7 +297,7 @@ object BackupFormat {
         }
         if (root !is JsonObject) return ParseResult.Failed("This file isn't a DayBook backup.")
         if (string(root["app"]) != "Daybook") {
-            if (string(root["app"]) == "CoinPie" && safeInt(root["version"]) == 2L) {
+            if (CoinPie.parse(text) is CoinPie.ParseResult.Ok) {
                 return ParseResult.Failed("This is a CoinPie backup. Use Import CoinPie backup to bring it in.", coinPie = true)
             }
             return ParseResult.Failed("This file isn't a DayBook backup.")

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- "DayBook K" while the Kotlin app is in development; "DayBook" in phase 6. -->
-    <string name="app_name">DayBook K</string>
+    <string name="app_name">DayBook</string>
 </resources>

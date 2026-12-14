@@ -5,12 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,81 +26,57 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.daybook.ui.theme.LocalTheme
 import app.daybook.ui.theme.Radius
-import app.daybook.ui.theme.Space
 import app.daybook.ui.theme.TypeVariant
 
-private data class MenuEntry(val icon: String, val label: String, val phase: String? = null, val onClick: (() -> Unit)? = null)
+/** A menu row and the screen it opens. */
+private data class MenuItem(val icon: String, val label: String, val route: String)
 
-/** Navigation menu. Unbuilt screens stay disabled with their target phase until ported. */
+private val ITEMS = listOf(
+    MenuItem("cash-multiple", "Accounts", "accounts"),
+    MenuItem("shape-outline", "Categories", "categories"),
+    MenuItem("chart-box-outline", "Statistics", "stats"),
+    MenuItem("account-cash-outline", "Lend & Borrow", "loans"),
+    MenuItem("cog-outline", "Settings", "settings"),
+    MenuItem("cloud-upload-outline", "Back up & restore", "backup"),
+    MenuItem("tray-arrow-down", "Import CoinPie backup", "import"),
+)
+
 @Composable
-fun MenuScreen(
-    onBack: () -> Unit,
-    onOpenCategories: () -> Unit,
-    onOpenStats: () -> Unit,
-    onOpenBackupCheck: () -> Unit,
-) {
+fun MenuScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     val t = LocalTheme.current
-    val items = listOf(
-        MenuEntry("cash-multiple", "Accounts", phase = "Phase 5"),
-        MenuEntry("shape-outline", "Categories", onClick = onOpenCategories),
-        MenuEntry("chart-box-outline", "Statistics", onClick = onOpenStats),
-        MenuEntry("account-cash-outline", "Lend & Borrow", phase = "Phase 4"),
-        MenuEntry("cog-outline", "Settings", phase = "Phase 6"),
-        MenuEntry("cloud-upload-outline", "Back up & restore", onClick = onOpenBackupCheck),
-        MenuEntry("tray-arrow-down", "Import CoinPie backup", phase = "Phase 6"),
-    )
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(t.c.bg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(Modifier.fillMaxSize().background(t.c.bg)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = Space.sm),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             IconButton("arrow-left", "Back", onBack)
             AppText("Menu", Modifier.semantics { heading() }, TypeVariant.Heading)
         }
         Column(
             Modifier
-                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = Space.xs),
-            verticalArrangement = Arrangement.spacedBy(Space.lg),
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottom + 24.dp),
         ) {
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.card))
-                    .background(t.c.surface)
-                    .padding(vertical = Space.xs),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(t.c.surface).padding(vertical = 4.dp),
             ) {
-                for (item in items) {
-                    val enabled = item.onClick != null
+                ITEMS.forEach { item ->
+                    val color = t.c.text
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .height(56.dp)
-                            .clickable(enabled = enabled, role = Role.Button) { item.onClick?.invoke() }
+                            .clickable(role = Role.Button) { onOpen(item.route) }
                             .padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Icon(item.icon, 24.dp, if (enabled) t.c.text else t.c.textFaint)
-                        AppText(
-                            item.label,
-                            Modifier.weight(1f),
-                            color = if (enabled) t.c.text else t.c.textFaint,
-                        )
-                        if (enabled) {
-                            Icon("chevron-right", 22.dp, t.c.textFaint)
-                        } else {
-                            AppText(item.phase ?: "Coming soon", variant = TypeVariant.Small, color = t.c.textFaint)
-                        }
+                        Icon(item.icon, 24.dp, color)
+                        AppText(item.label, Modifier.weight(1f), color = color)
+                        Icon("chevron-right", 22.dp, t.c.textFaint)
                     }
                 }
             }
