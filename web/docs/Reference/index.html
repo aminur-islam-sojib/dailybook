@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DayBook: track your income and expenses</title>
+<meta name="description" content="A simple personal finance app for Android.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--orange:#ff6200;--ink:#181412;--muted:#514a46;--cream:#fff7f0;--peach:#ffe8d4;--green:#139a74}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;background:var(--cream);color:var(--ink);overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{width:min(1120px,100% - 40px);margin:auto}
+b.o,.o{color:var(--orange)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:28px 0}
+.logo{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:700}
+.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:var(--orange);color:#fff;font-size:26px}
+nav{display:flex;gap:40px;align-items:center;font-size:15px}
+.btn{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:99px;padding:18px 34px;font-weight:600}
+nav .btn{padding:12px 20px}
+.top{background:linear-gradient(115deg,#fffaf6 45%,#ffeede)}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:30px;min-height:660px;padding-bottom:40px}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--peach);border-radius:99px;padding:9px 16px;font-size:14px}
+.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--orange)}
+h1{font-size:clamp(42px,7vw,76px);line-height:1.07;letter-spacing:-.035em;margin:24px 0}
+.lead{font-size:20px;line-height:1.55;color:var(--muted);max-width:30em;margin-bottom:36px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:30px 0 50px;font-size:18px;line-height:1.3}
+.strip div+div{border-left:1px solid #eadbd0}
+.strip i{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 18px;border-radius:20px;background:var(--peach);color:var(--orange);font-size:36px}
+.features{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:20px}
+h2{font-size:clamp(30px,4vw,42px);line-height:1.25;letter-spacing:-.03em;margin:28px 0 20px}
+.features .lead::after{content:"";display:block;width:56px;height:4px;background:var(--orange);margin-top:30px}
+.trio{display:flex;justify-content:center;align-items:flex-end;height:430px;overflow:hidden;padding-top:10px}
+.trio .phone{font-size:8.5px}
+.trio .side{margin:0 -50px -50px;transform:rotate(-9deg)}
+.trio .side:last-child{transform:rotate(9deg)}
+.trio .mid{z-index:1;height:50em;font-size:9.5px}
+.bars{height:16em;display:flex;align-items:flex-end;gap:1em;margin-top:3em}
+.bars i{flex:1;background:var(--orange);height:var(--h)}
+.cta{display:flex;align-items:center;gap:26px;flex-wrap:wrap;background:var(--peach);border-radius:30px;padding:24px 40px}
+.cta .mark{width:76px;height:76px;border-radius:20px;font-size:42px}
+.cta h3{font-size:22px;margin-bottom:8px}
+.cta .btn{margin-left:auto;border-radius:12px}
+footer{border-top:1px solid #eadbd0;margin-top:34px;font-size:14px;color:var(--muted)}
+footer .logo{color:var(--ink);font-size:20px}
+
+@media(max-width:860px){
+ nav a:not(.btn){display:none}
+ .hero,.features{grid-template-columns:1fr}
+ .hero{padding-top:30px}
+ .strip{grid-template-columns:1fr 1fr;row-gap:30px}
+ .strip div+div{border:0}
+ .cta .btn{margin-left:0}
+ footer{flex-wrap:wrap}
+}
+.art,.trio{width:100%;display:block;object-fit:cover}
+.features{width:100%;max-width:1600px}
+@media(min-width:1101px){
+ .top{position:relative;background:#ffeede;min-height:calc(56.25vw + 90px)}
+ .top::before{content:"";position:absolute;inset:90px 0 0;background:url(hero.webp) right bottom/cover;-webkit-mask-image:linear-gradient(#0000,#000 90px);mask-image:linear-gradient(#0000,#000 90px)}
+ .top>*{position:relative}
+ .hero .art{display:none}
+ .features{position:relative;display:block;aspect-ratio:1827/861}
+ .features .trio{position:absolute;inset:0;height:100%}
+ .features>div{position:absolute;z-index:1;left:6%;top:22%;width:30%}
+}
+@media(max-width:1100px){
+ .hero,.features{grid-template-columns:1fr}
+ .features{display:grid;width:min(1120px,100% - 40px)}
+ .art{aspect-ratio:4/5;object-position:85% center;max-width:520px;margin:auto;border-radius:28px}
+ .trio{height:auto;aspect-ratio:13/10;object-position:99% center;border-radius:28px}
+}
+</style>
+</head>
+<body>
+<svg style="display:none">
+ <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 8V5H5a2 2 0 000 4h15v11H5a2 2 0 01-2-2V7M16 14h.01"/></symbol>
+ <symbol id="chart" viewBox="0 0 24 24"><path stroke-width="4" d="M5 20v-6M12 20V9M19 20V4"/></symbol>
+ <symbol id="hand" viewBox="0 0 24 24"><path d="M2 8l4-3 6 2 6-2 4 3-3 8-5 4-7-5zM12 7l-4 5q2 2 5-1l5 5"/></symbol>
+ <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V10a6 6 0 0112 0v6l2 2H4zM10 21h4"/></symbol>
+</svg>
+
+<div class="top">
+ <header class="wrap">
+  <a class="logo" href="#"><span class="mark"><svg><use href="#wallet"/></svg></span><span>Day<b class="o">Book</b></span></a>
+  <nav><a href="#features">Features</a><a href="#about">About</a><a href="#faq">FAQ</a><a class="btn" href="#download">Download App →</a></nav>
+ </header>
+ <main class="wrap hero" id="about">
+  <div>
+   <span class="pill">Personal Finance App</span>
+   <h1>Your money.<br>Your day.<br><span class="o">Your control.</span></h1>
+   <p class="lead">Track expenses, manage income, and take control of your finances, effortlessly.</p>
+   <a class="btn" href="#download">↓ Download DayBook</a>
+  </div>
+  <img class="art" src="hero.webp" alt="DayBook expenses screen on a phone">
+ </main>
+</div>
+
+<section class="wrap strip">
+ <div><i><svg><use href="#chart"/></svg></i>Monthly<br>Insights</div>
+ <div><i><svg><use href="#wallet"/></svg></i>Track Expenses<br>&amp; Income</div>
+ <div><i><svg><use href="#hand"/></svg></i>Manage Loans<br>with Ease</div>
+ <div><i><svg><use href="#bell"/></svg></i>Never Miss<br>a Payment</div>
+</section>
+
+<section class="wrap features" id="features">
+ <div>
+  <span class="pill o">Powerful Features</span>
+  <h2>Everything you need<br>in <span class="o">one place.</span></h2>
+  <p class="lead">A simple and beautiful way to manage your personal finances.</p>
+ </div>
+ <img class="trio" src="showcase.webp" alt="DayBook statistics, expenses and lending screens">
+</section>
+
+<div class="wrap">
+ <section class="cta" id="download">
+  <span class="mark"><svg><use href="#wallet"/></svg></span>
+  <div><h3>Download DayBook Today</h3><p>Take control of your finances, anytime, anywhere.</p></div>
+  <a class="btn" href="https://github.com/aminur-islam-sojib/dailybook/releases/download/v1.0.0/DailyBook-v1.0.0.apk">↓ Download APK for Android</a>
+ </section>
+ <section id="faq" style="padding-top:34px">
+  <details><summary>How do I install it?</summary><p>Open the downloaded file, allow installs from your browser if asked, then tap Install.</p></details>
+ </section>
+ <footer>
+  <a class="logo" href="#"><span class="mark"><svg><use href="#wallet"/></svg></span><span>Day<b class="o">Book</b></span></a>
+  <nav><a href="#features">Features</a><a href="#about">About</a><a href="#faq">FAQ</a></nav>
+  <span>Plan Better. Live Smarter.</span>
+ </footer>
+</div>
+</body>
+</html>
