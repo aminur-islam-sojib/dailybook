@@ -44,4 +44,8 @@ Product requirements and architecture decisions are in the [`docs`](./docs) fold
 
 ## Author
 
-Built by [Aminur Islam Sojib](https://github.com/aminur-islam-sojib).
+Built by [Aminur Islam Sojib](https://github.com/aminur-islam-sojib). 
+
+## Design Inspiration
+
+The design idea for DailyBook is inspired by **Coin Pie**.
