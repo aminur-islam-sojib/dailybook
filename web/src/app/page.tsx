@@ -9,11 +9,11 @@ import { SiteHeader } from "@/components/landing/site-header";
 export default function Home() {
   return (
     <>
+      <SiteHeader />
       <div
         className="relative isolate bg-[linear-gradient(115deg,#fffaf6_45%,#ffeede)] before:absolute before:inset-x-0 before:top-[78px] before:bottom-0 before:z-0 before:bg-[url('/daybook/hero.webp')] before:bg-cover before:bg-right-bottom before:bg-no-repeat before:content-[''] min-[1101px]:min-h-[550px] max-[600px]:before:hidden"
         id="top"
       >
-        <SiteHeader />
         <HeroSection />
       </div>
       <BenefitsSection />

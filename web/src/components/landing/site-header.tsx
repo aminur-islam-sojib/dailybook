@@ -2,8 +2,8 @@ import { ArrowRight } from "lucide-react";
 import { Logo } from "./logo";
 
 const links = [
-  { href: "#features", label: "Features" },
   { href: "#about", label: "About" },
+  { href: "#features", label: "Features" },
   { href: "#faq", label: "FAQ" },
 ];
 
