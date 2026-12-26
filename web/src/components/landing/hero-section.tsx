@@ -39,14 +39,21 @@ export function HeroSection() {
 
       {/* Below the text on mobile, pinned to the right on desktop */}
       <div className="relative mt-8 min-h-[440px] w-full flex-1 [mask-image:linear-gradient(to_bottom,transparent,black_64px)] lg:absolute lg:bottom-0 lg:right-[min(0px,calc((100vw_-_1440px)*0.2))] lg:top-[88px] lg:-z-10 lg:mt-0 lg:min-h-0 lg:w-auto lg:aspect-[1672/941]">
-        <Image
-          src="/daybook/hero.webp"
-          alt="DayBook expense tracker on a smartphone"
-          fill
-          priority
-          sizes="(min-width: 1024px) 100vw, 180vw"
-          className="object-cover object-[85%_bottom] lg:[mask-image:linear-gradient(to_right,transparent,black_20%)]"
-        />
+        <picture className="absolute inset-0">
+          <source
+            media="(min-width: 1024px)"
+            srcSet="/daybook/hero1.webp"
+          />
+          <Image
+            src="/daybook/hero.webp"
+            alt="DayBook expense tracker on a smartphone"
+            fill
+            loading="eager"
+            fetchPriority="high"
+            sizes="100vw"
+            className="object-cover object-[85%_bottom] lg:[mask-image:linear-gradient(to_right,transparent,black_20%)]"
+          />
+        </picture>
       </div>
     </main>
   );
