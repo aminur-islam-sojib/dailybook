@@ -34,7 +34,7 @@ export function FaqSection() {
             FAQ
           </span>
           <h2 className="mt-5 text-[clamp(32px,4vw,48px)] font-bold leading-tight tracking-[-0.035em]">
-            Frequently Asked <span className="text-day-orange">Questions</span>
+            Frequently Asked <span className="text-day-orange-text">Questions</span>
           </h2>
           <p className="mt-3 text-lg text-day-muted sm:text-xl">
             Find quick answers to common questions about DayBook.

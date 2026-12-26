@@ -9,6 +9,7 @@ html {
 
 @theme {
   --color-day-orange: #ff6200;
+  --color-day-orange-text: #b83f00;
   --color-day-ink: #181412;
   --color-day-muted: #514a46;
   --color-day-cream: #fff7f0;
@@ -18,10 +19,6 @@ html {
 
 :root {
   color-scheme: light;
-}
-
-html {
-  scroll-behavior: smooth;
 }
 
 body {
@@ -34,7 +31,7 @@ body {
 
 a:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #ff6200;
+  outline: 3px solid #b83f00;
   outline-offset: 4px;
 }
 

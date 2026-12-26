@@ -7,7 +7,7 @@ export function Logo() {
         <WalletCards className="size-[23px] stroke-[2.4]" />
       </span>
       <span>
-        Day<span className="accent">Book</span>
+        Day<span className="text-day-orange-text">Book</span>
       </span>
     </a>
   );

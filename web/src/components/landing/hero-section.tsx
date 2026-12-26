@@ -20,7 +20,7 @@ export function HeroSection() {
             <br />
             Your day.
             <br />
-            <span className="text-day-orange">Your control.</span>
+            <span className="text-day-orange-text">Your control.</span>
           </h1>
 
           <p className="mb-8 max-w-[28em] text-lg leading-relaxed text-day-muted">

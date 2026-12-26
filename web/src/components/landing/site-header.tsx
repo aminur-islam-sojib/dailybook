@@ -14,7 +14,7 @@ export function SiteHeader() {
         <Logo />
         <nav className="flex items-center gap-[34px] text-sm max-[760px]:gap-4" aria-label="Main navigation">
           {links.map(({ href, label }) => (
-            <a key={href} href={href} className="transition-colors hover:text-day-orange max-[760px]:hidden">
+            <a key={href} href={href} className="transition-colors hover:text-day-orange-text max-[760px]:hidden">
               {label}
             </a>
           ))}

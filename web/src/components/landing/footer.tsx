@@ -7,9 +7,9 @@ export function Footer() {
         <Logo />
       </span>
       <nav className="flex items-center gap-6 text-xs max-[600px]:order-1 max-[600px]:w-full max-[600px]:justify-center" aria-label="Footer navigation">
-        <a className="transition-colors duration-150 hover:text-day-orange" href="#features">Features</a>
-        <a className="transition-colors duration-150 hover:text-day-orange" href="#about">About</a>
-        <a className="transition-colors duration-150 hover:text-day-orange" href="#faq">FAQ</a>
+        <a className="transition-colors duration-150 hover:text-day-orange-text" href="#features">Features</a>
+        <a className="transition-colors duration-150 hover:text-day-orange-text" href="#about">About</a>
+        <a className="transition-colors duration-150 hover:text-day-orange-text" href="#faq">FAQ</a>
       </nav>
       <span className="tagline">Plan Better. Live Smarter.</span>
     </footer>
