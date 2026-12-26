@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="Animated 3D-style FAQ speech bubble and book illustration">
+  <defs>
+    <!-- Background gradient -->
+    <radialGradient id="bgGrad" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#FFF9F4"/>
+      <stop offset="100%" stop-color="#FFF2E8"/>
+    </radialGradient>
+
+    <!-- Speech bubble gradients -->
+    <linearGradient id="bubbleFront" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FFF2E6"/>
+      <stop offset="55%" stop-color="#FFE5D0"/>
+      <stop offset="100%" stop-color="#FAD3B4"/>
+    </linearGradient>
+
+    <linearGradient id="bubbleEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7C7A1"/>
+      <stop offset="100%" stop-color="#EEB183"/>
+    </linearGradient>
+
+    <!-- Orange clay gradients -->
+    <linearGradient id="orangeFront" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FF8C36"/>
+      <stop offset="55%" stop-color="#FF6812"/>
+      <stop offset="100%" stop-color="#EB5200"/>
+    </linearGradient>
+
+    <linearGradient id="orangeDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E85305"/>
+      <stop offset="100%" stop-color="#C83F00"/>
+    </linearGradient>
+
+    <!-- Book cover & spine -->
+    <linearGradient id="bookCover" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FF8930"/>
+      <stop offset="50%" stop-color="#FF6912"/>
+      <stop offset="100%" stop-color="#E95300"/>
+    </linearGradient>
+
+    <linearGradient id="bookSpine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F05908"/>
+      <stop offset="45%" stop-color="#FF7824"/>
+      <stop offset="100%" stop-color="#DC4900"/>
+    </linearGradient>
+
+    <!-- Book pages -->
+    <linearGradient id="pagesSide" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7EE"/>
+      <stop offset="65%" stop-color="#F3E5D8"/>
+      <stop offset="100%" stop-color="#E1CBB8"/>
+    </linearGradient>
+
+    <!-- Soft clay shadows -->
+    <filter id="softShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#E59A66" flood-opacity="0.22"/>
+    </filter>
+
+    <filter id="qShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="-2" dy="6" stdDeviation="4" flood-color="#D96B27" flood-opacity="0.28"/>
+    </filter>
+
+    <filter id="bookDrop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#D97A3D" flood-opacity="0.24"/>
+    </filter>
+
+    <style>
+      .bubble-group {
+        transform-origin: 295px 210px;
+        animation: floatBubble 3.8s ease-in-out infinite;
+      }
+
+      .q-mark {
+        transform-origin: 298px 185px;
+        animation: wiggleQ 3.8s ease-in-out infinite;
+      }
+
+      .ray {
+        transform-box: fill-box;
+        transform-origin: 100% 100%;
+      }
+      .ray-1 { animation: popRay 2.4s ease-in-out infinite 0s; }
+      .ray-2 { animation: popRay 2.4s ease-in-out infinite 0.18s; }
+      .ray-3 { animation: popRay 2.4s ease-in-out infinite 0.36s; }
+
+      .book-group {
+        transform-origin: 390px 410px;
+        animation: floatBook 4.2s ease-in-out infinite;
+      }
+
+      .book-shadow {
+        transform-origin: 350px 465px;
+        animation: pulseShadow 4.2s ease-in-out infinite;
+      }
+
+      .bg-blob {
+        transform-origin: 215px 285px;
+        animation: driftBlob 6s ease-in-out infinite;
+      }
+
+      @keyframes floatBubble {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        50% { transform: translateY(-10px) rotate(-1.6deg); }
+      }
+
+      @keyframes wiggleQ {
+        0%, 100% { transform: scale(1) rotate(0deg); }
+        45% { transform: scale(1.04) rotate(2.5deg); }
+        70% { transform: scale(0.99) rotate(-1deg); }
+      }
+
+      @keyframes popRay {
+        0%, 100% { opacity: 0.7; transform: scale(0.88); }
+        35% { opacity: 1; transform: scale(1.14); }
+        65% { opacity: 0.9; transform: scale(1); }
+      }
+
+      @keyframes floatBook {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        50% { transform: translateY(-6px) rotate(0.9deg); }
+      }
+
+      @keyframes pulseShadow {
+        0%, 100% { transform: scale(1); opacity: 0.9; }
+        50% { transform: scale(0.94); opacity: 0.65; }
+      }
+
+      @keyframes driftBlob {
+        0%, 100% { transform: scale(1) translate(0, 0); }
+        50% { transform: scale(1.03) translate(4px, -4px); }
+      }
+    </style>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect width="600" height="600" fill="url(#bgGrad)"/>
+
+  <!-- Ambient peach oval behind speech bubble -->
+  <ellipse class="bg-blob" cx="215" cy="285" rx="145" ry="118" fill="#FCE2CD" opacity="0.68"/>
+
+  <!-- Ground shadow ellipse beneath the book -->
+  <ellipse class="book-shadow" cx="345" cy="466" rx="220" ry="62" fill="#F7C9A5" opacity="0.72"/>
+
+  <!-- Speech Bubble + Question Mark + Burst Rays -->
+  <g class="bubble-group" filter="url(#softShadow)">
+    <!-- 3 orange emphasis rays at top-left -->
+    <g stroke-linecap="round">
+      <!-- Top ray -->
+      <path class="ray ray-1" d="M180 56 L191 84" stroke="url(#orangeFront)" stroke-width="11"/>
+      <!-- Middle ray -->
+      <path class="ray ray-2" d="M142 82 L166 105" stroke="url(#orangeFront)" stroke-width="11"/>
+      <!-- Lower ray -->
+      <path class="ray ray-3" d="M126 122 L156 127" stroke="url(#orangeFront)" stroke-width="10.5"/>
+    </g>
+
+    <!-- Speech bubble shape (tilted slightly like a 3D clay badge) -->
+    <g transform="rotate(-7 295 210)">
+      <!-- 3D rear/thickness layer -->
+      <path d="M210 100
+               L368 100
+               Q420 100 422 152
+               L424 234
+               Q426 286 374 288
+               L298 290
+               L264 334
+               Q254 345 248 332
+               L242 292
+               L214 292
+               Q164 292 162 240
+               L160 152
+               Q158 100 210 100 Z"
+            fill="url(#bubbleEdge)"
+            transform="translate(-14, 10)"/>
+
+      <!-- 3D front face -->
+      <path d="M210 100
+               L368 100
+               Q420 100 422 152
+               L424 234
+               Q426 286 374 288
+               L298 290
+               L264 334
+               Q254 345 248 332
+               L242 292
+               L214 292
+               Q164 292 162 240
+               L160 152
+               Q158 100 210 100 Z"
+            fill="url(#bubbleFront)"
+            stroke="#FFF8F2"
+            stroke-width="2"
+            stroke-opacity="0.7"/>
+
+      <!-- Raised soft highlight on top-left rim -->
+      <path d="M212 108 L360 108 Q402 108 408 140"
+            fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+
+      <!-- 3D Orange Question Mark -->
+      <g class="q-mark" filter="url(#qShadow)">
+        <!-- Extrusion shadow layer -->
+        <g transform="translate(-5, 6)" fill="none" stroke="url(#orangeDark)" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M259 156 C262 134 284 124 307 127 C328 130 338 147 333 166 C328 184 305 188 298 202 C294 209 294 214 294 220" stroke-width="28"/>
+          <circle cx="294" cy="256" r="15.5" fill="url(#orangeDark)" stroke="none"/>
+        </g>
+
+        <!-- Front orange clay question mark -->
+        <g fill="none" stroke="url(#orangeFront)" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M259 156 C262 134 284 124 307 127 C328 130 338 147 333 166 C328 184 305 188 298 202 C294 209 294 214 294 220" stroke-width="28"/>
+          <circle cx="294" cy="256" r="15.5" fill="url(#orangeFront)" stroke="none"/>
+        </g>
+
+        <!-- Subtle glossy clay highlight -->
+        <path d="M266 150 C271 135 288 130 305 132"
+              fill="none" stroke="#FFB882" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+        <circle cx="290" cy="251" r="4.2" fill="#FFB882" opacity="0.6"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- 3D Hardcover Orange Book with white "D" -->
+  <g class="book-group" filter="url(#bookDrop)">
+    <!-- Back/bottom cover thickness -->
+    <path d="M242 438
+             C236 454 244 468 262 472
+             L442 504
+             Q468 509 484 491
+             L548 416
+             Q556 406 549 396
+             L536 382
+             L276 410 Z"
+          fill="url(#orangeDark)"/>
+
+    <!-- Cream pages block (front-bottom edge) -->
+    <path d="M256 436
+             L442 468
+             Q463 471 478 455
+             L538 386
+             L536 409
+             L479 476
+             Q464 492 442 488
+             L262 456
+             C252 454 250 444 256 436 Z"
+          fill="url(#pagesSide)"/>
+
+    <!-- Subtle page texture lines -->
+    <g stroke="#E3CEBC" stroke-width="1.4" fill="none" stroke-linecap="round">
+      <path d="M260 443 L443 475 Q461 478 475 462 L536 393"/>
+      <path d="M262 449 L443 481 Q461 484 475 468 L536 399"/>
+      <path d="M264 454 L443 486 Q461 489 475 473 L535 404"/>
+    </g>
+
+    <!-- Curved left book spine connecting bottom and top covers -->
+    <path d="M246 438
+             C236 420 242 396 258 380
+             L346 296
+             Q358 286 376 290
+             L392 318
+             L292 418
+             C278 432 266 446 246 438 Z"
+          fill="url(#bookSpine)"/>
+
+    <!-- Book front cover (isometric rounded rectangle) -->
+    <path d="M270 418
+             L446 450
+             Q470 454 486 436
+             L548 366
+             Q560 352 544 336
+             Q532 326 516 322
+             L376 294
+             Q356 290 340 306
+             L264 386
+             Q246 408 270 418 Z"
+          fill="url(#bookCover)"
+          stroke="#FFA25C"
+          stroke-width="2"
+          stroke-opacity="0.5"/>
+
+    <!-- Top cover bottom-edge lip thickness -->
+    <path d="M260 414
+             Q246 430 264 438
+             L442 470
+             Q468 474 485 456
+             L552 380
+             Q562 368 552 356
+             L548 366
+             Q542 376 486 436
+             Q470 454 446 450
+             L270 418 Z"
+          fill="#E55304"/>
+
+    <!-- Subtle spine crease highlight line -->
+    <path d="M358 302 L276 392 Q268 402 272 410"
+          fill="none" stroke="#E04E00" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+    <path d="M362 303 L281 393"
+          fill="none" stroke="#FFA86B" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- Top rim highlight on cover -->
+    <path d="M376 300 L518 328 Q536 332 544 344"
+          fill="none" stroke="#FFB882" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+    <!-- Perspective white "D" on the book cover -->
+    <g transform="translate(405, 373) rotate(12) skewX(-28) scale(1.06, 0.88)">
+      <text x="0" y="24"
+            text-anchor="middle"
+            font-family="ui-rounded, 'Nunito', 'Quicksand', 'Segoe UI', Arial, sans-serif"
+            font-weight="800"
+            font-size="82"
+            fill="#FFFDFB"
+            style="letter-spacing:-2px;">D</text>
+    </g>
+  </g>
+</svg>

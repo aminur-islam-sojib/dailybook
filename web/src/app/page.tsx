@@ -1,6 +1,7 @@
 import { BenefitsSection } from "@/components/landing/benefits-section";
 import { DownloadSection } from "@/components/landing/download-section";
 import { FAQSection } from "@/components/landing/faq-section";
+import { FaqSection } from "@/components/landing/FaqSection";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { Footer } from "@/components/landing/footer";
 import { HeroSection } from "@/components/landing/hero-section";
@@ -17,12 +18,13 @@ export default function Home() {
         <HeroSection />
       </div>
       <BenefitsSection />
-      <FeaturesSection />
-      <div className="mx-auto w-[calc(100%_-_96px)] max-w-[1120px] pt-4 max-[760px]:w-[min(calc(100%_-_48px),620px)] max-[600px]:w-[calc(100%_-_40px)] max-[600px]:pt-2.5">
+      <FeaturesSection /> 
+   
+      <div className="mx-auto w-[calc(100%_-_96px)] max-w-[1280px]  max-[760px]:w-[min(calc(100%_-_48px),620px)] max-[600px]:w-[calc(100%_-_40px)] max-[600px]:pt-2.5">
         <DownloadSection />
-        <FAQSection />
-        <Footer />
       </div>
+         <FaqSection/>
+        <Footer />
     </>
   );
 }

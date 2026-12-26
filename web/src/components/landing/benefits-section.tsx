@@ -6,47 +6,35 @@ import {
 } from "lucide-react";
 
 const benefits = [
-  {
-    Icon: ChartNoAxesColumnIncreasing,
-    label: "Monthly Insights",
-    firstLine: "Monthly",
-    secondLine: "Insights",
-  },
-  {
-    Icon: WalletCards,
-    label: "Track Expenses and Income",
-    firstLine: "Track Expenses",
-    secondLine: "& Income",
-  },
-  {
-    Icon: Handshake,
-    label: "Manage Loans with Ease",
-    firstLine: "Manage Loans",
-    secondLine: "with Ease",
-  },
-  {
-    Icon: Bell,
-    label: "Never Miss a Payment",
-    firstLine: "Never Miss",
-    secondLine: "a Payment",
-  },
+  { Icon: ChartNoAxesColumnIncreasing, lines: ["Monthly", "Insights"] },
+  { Icon: WalletCards, lines: ["Track Expenses", "& Income"] },
+  { Icon: Handshake, lines: ["Manage Loans", "with Ease"] },
+  { Icon: Bell, lines: ["Never Miss", "a Payment"] },
 ];
 
 export function BenefitsSection() {
   return (
-    <section className="mx-auto grid w-[calc(100%_-_96px)] max-w-[1120px] grid-cols-4 pb-[46px] pt-5 text-center max-[760px]:w-[min(calc(100%_-_48px),620px)] max-[760px]:pb-[30px] max-[600px]:w-[calc(100%_-_40px)] max-[600px]:grid-cols-2 max-[600px]:gap-y-[14px] max-[600px]:pt-2.5" aria-label="DayBook benefits">
-      {benefits.map(({ Icon, label, firstLine, secondLine }) => (
-        <div className="flex min-h-[94px] flex-col items-center justify-center gap-2 border-l border-day-line text-sm leading-[1.3] first:border-l-0 max-[600px]:min-h-[105px] max-[600px]:text-[13px] max-[600px]:odd:border-l-0" key={label}>
-          <span className="grid size-[54px] place-items-center rounded-[18px] bg-day-peach text-day-orange" aria-hidden="true">
-            <Icon className="size-[27px] stroke-[2.2]" />
-          </span>
-          <span>
-            {firstLine}
-            <br />
-            {secondLine}
-          </span>
-        </div>
-      ))}
+    <section
+      aria-label="DayBook benefits"
+      className="relative z-20 -mt-10 rounded-t-[50%_40px] bg-[#fff7f0] pt-25 pb-0"
+    >
+      <ul className="mx-auto grid max-w-[1120px] grid-cols-2 gap-y-8 px-5 text-center lg:grid-cols-4">
+        {benefits.map(({ Icon, lines }) => (
+          <li
+            key={lines.join(" ")}
+            className="flex flex-col items-center gap-4 border-[#eadbd0] px-3 even:border-l lg:border-l lg:first:border-l-0"
+          >
+            <span className="grid size-[68px] place-items-center rounded-[20px] bg-day-peach text-day-orange">
+              <Icon className="size-9 stroke-[2.2]" aria-hidden="true" />
+            </span>
+            <p className="text-[15px] font-medium leading-snug sm:text-lg">
+              {lines[0]}
+              <br />
+              {lines[1]}
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

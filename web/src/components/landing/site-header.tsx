@@ -9,7 +9,7 @@ const links = [
 
 export function SiteHeader() {
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-[#fff5ec]/80 backdrop-blur-md">
+    <header className="fixed inset-x-0 top-0 z-[1000] bg-[#fff5ec]/80 backdrop-blur-md">
       <div className="mx-auto flex min-h-[78px] w-[calc(100%_-_96px)] max-w-[1120px] items-center justify-between gap-5 max-[760px]:w-[min(calc(100%_-_48px),620px)] max-[600px]:min-h-[68px] max-[600px]:w-[calc(100%_-_40px)]">
         <Logo />
         <nav className="flex items-center gap-[34px] text-sm max-[760px]:gap-4" aria-label="Main navigation">

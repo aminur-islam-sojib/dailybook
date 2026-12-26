@@ -3,21 +3,35 @@ import { downloadUrl } from "./constants";
 
 export function DownloadSection() {
   return (
-    <section className="flex min-h-[100px] items-center gap-[18px] rounded-[26px] bg-day-peach px-7 py-4 max-[600px]:flex-wrap max-[600px]:gap-3 max-[600px]:rounded-[22px] max-[600px]:p-[18px]" id="download">
-      <span className="grid size-[58px] flex-none place-items-center rounded-2xl bg-day-orange text-white max-[600px]:size-12" aria-hidden="true">
-        <WalletCards className="size-[34px] stroke-[2.2] max-[600px]:size-[29px]" />
-      </span>
-      <div className="flex-1 max-[600px]:min-w-[calc(100%-64px)]">
-        <h2 className="mb-[5px] text-base font-semibold tracking-[-0.025em] max-[600px]:text-[15px]">Download DayBook Today</h2>
-        <p className="m-0 text-xs text-day-muted">Take control of your finances, anytime, anywhere.</p>
-      </div>
-      <a className="inline-flex min-w-[164px] items-center justify-center gap-[9px] rounded-[10px] border border-[#393633] bg-day-ink px-[13px] py-[9px] text-white transition-colors duration-150 hover:bg-[#352a25] max-[600px]:ml-[60px] max-[600px]:min-h-[46px]" href={downloadUrl}>
-        <ArrowDownToLine className="size-[22px]" aria-hidden="true" />
-        <span className="flex flex-col text-left">
-          <small className="text-[8px] leading-[1.2]">DOWNLOAD THE APP</small>
-          <strong className="text-sm leading-[1.2]">For Android</strong>
+    <section id="download" className="px-5 pb-30 sm:px-10 lg:-mt-20">
+      <div className="reveal mx-auto flex   flex-col items-center gap-6 rounded-[32px] bg-day-peach p-8 text-center md:flex-row md:px-12 md:py-10 md:text-left">
+        <span className="grid size-20 flex-none place-items-center rounded-3xl bg-day-orange text-white shadow-[0_12px_28px_rgba(255,98,0,0.3)] md:size-24">
+          <WalletCards className="size-11 md:size-14" aria-hidden="true" />
         </span>
-      </a>
+
+        <div className="flex-1">
+          <h2 className="text-[clamp(24px,2.6vw,34px)] font-bold leading-tight tracking-[-0.025em]">
+            Download DayBook Today
+          </h2>
+          <p className="mt-2 text-base text-day-muted md:text-lg">
+            Take control of your finances, anytime, anywhere.
+          </p>
+        </div>
+
+        <a
+          href={downloadUrl}
+          className="group inline-flex w-full items-center justify-center gap-3 rounded-2xl bg-day-ink px-7 py-4 text-white transition duration-300 hover:-translate-y-1 hover:bg-[#352a25] hover:shadow-[0_14px_30px_rgba(24,20,18,0.25)] md:w-auto"
+        >
+          <ArrowDownToLine
+            className="size-7 transition-transform duration-300 group-hover:translate-y-0.5"
+            aria-hidden="true"
+          />
+          <span className="flex flex-col text-left">
+            <small className="text-xs text-white/75">Download the app</small>
+            <strong className="text-lg leading-tight">For Android</strong>
+          </span>
+        </a>
+      </div>
     </section>
   );
 }
